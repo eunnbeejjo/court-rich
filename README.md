@@ -6,9 +6,18 @@
 
 배포: https://court-rich.vercel.app
 
+## 기술 스택
+
+- **화면**: React 18 + TypeScript (strict), Vite 5
+- **스타일**: Tailwind CSS v4 (BI 색·폰트를 테마 토큰으로), 픽셀 폰트 Galmuri + Pretendard
+- **데이터 · 로그인**: Supabase (Postgres + Auth, RLS), 미설정 시 브라우저 localStorage
+- **주소 검색**: 카카오(다음) 우편번호 서비스 (키 불필요)
+- **배포**: Vercel, 홈 화면에 추가(PWA) 지원
+- **코드 품질**: ESLint (TypeScript 타입 검사 규칙, React Hooks) + Prettier (Tailwind 클래스 자동 정렬)
+
 ## 실행
 
-Node 18 이상이 필요합니다 (`nvm use 24`). Node 16에서는 Vite가 실행되지 않습니다.
+Node 20 이상이 필요합니다 (`.nvmrc` 기준 24, `nvm use 24`). Tailwind CSS v4가 Node 20부터 동작합니다.
 
 ```bash
 npm install
@@ -17,7 +26,10 @@ npm run typecheck   # TypeScript 타입 검사 (build 시에도 실행됨)
 npm run lint        # ESLint 검사 (lint:fix 로 자동 수정)
 npm run format      # Prettier로 코드 모양 정리 (format:check 는 검사만)
 npm run check       # 타입 + 린트 + 포맷 검사 한 번에 (커밋 전에)
+npm run build       # 배포용 빌드 (dist/)
 ```
+
+VS Code에서 열면 추천 확장(ESLint, Prettier, Tailwind CSS IntelliSense) 설치 안내가 뜹니다. 설치하면 저장할 때 자동으로 정리되고 클래스 자동완성이 됩니다.
 
 ## Supabase 연동
 
@@ -73,7 +85,7 @@ npm run check       # 타입 + 린트 + 포맷 검사 한 번에 (커밋 전에)
 - 픽셀 테두리는 그림자로: `shadow-edge`(진한), `shadow-edge-soft`(연한), `shadow-card`(카드)
 - 제목·숫자·버튼 글꼴은 `font-pixel`(Galmuri)
 - 자주 쓰는 클래스 묶음(카드, 작은 버튼, 주 버튼 등)은 [`src/lib/ui.ts`](src/lib/ui.ts), 조건부 클래스는 `cn()`
-- Prettier가 클래스 순서를 자동 정렬합니다. VS Code에서는 추천 확장(Prettier, Tailwind CSS IntelliSense)을 설치하면 저장할 때 정리됩니다.
+- 입력칸·라벨·섹션 제목(h3) 같은 기본 요소 스타일은 `styles.css`의 `@layer base`에 있습니다.
 
 ## 폴더 구조
 
@@ -102,6 +114,7 @@ src/
 │   ├── types.ts         데이터 모양
 │   ├── utils.ts         금액 · 날짜 계산, 문구, 캘린더
 │   ├── defaults.ts      새 경기 · 게스트 기본값, 선택지
+│   ├── maps.ts          카카오맵 · 네이버지도 링크
 │   ├── ui.ts            공통 Tailwind 클래스 묶음, cn()
 │   └── supabase.ts      Supabase 연결
 └── assets/brand/      BI 에셋 원본 (web/ 은 화면용 축소본)
@@ -109,6 +122,7 @@ src/
 public/                파비콘·PWA 아이콘, manifest, 공유 썸네일
 supabase/              테이블 SQL
 docs/                  BI 가이드라인
+.vscode/               추천 확장, 저장 시 자동 정리 설정
 ```
 
 ## 다음 단계
