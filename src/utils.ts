@@ -10,10 +10,18 @@ export const fmtDate = (d: string) => {
   const [y, m, day] = d.split('-').map(Number)
   return `${m}월 ${day}일 ${DAYS[new Date(y, m - 1, day).getDay()]}요일`
 }
+const toMin = (t: string) => t.split(':').reduce((h, m) => h * 60 + +m, 0)
 export const hours = (s: string, e: string) => {
   if (!s || !e) return 0
-  const [a, b] = [s, e].map((t) => t.split(':').reduce((h, m) => h * 60 + +m, 0))
-  return Math.max(0, (b - a) / 60)
+  const a = toMin(s)
+  let b = toMin(e)
+  if (b < a) b += 24 * 60 // 자정을 넘기는 경기 (22:00~00:00 → 2시간)
+  return (b - a) / 60
+}
+// 시작 시각 + n시간 (24시를 넘으면 다음 날 시각으로)
+export const addHours = (start: string, n: number) => {
+  const t = (((toMin(start || '00:00') + Math.round(n * 60)) % 1440) + 1440) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
 type When = Pick<Match, 'date' | 'start'>
 export const startsAt = (m: When) => new Date(`${m.date}T${m.start || '00:00'}`)
@@ -68,12 +76,15 @@ const range = (m: Match): [Date, Date] => {
   return [s, e]
 }
 const utc = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-// 기본 이름: 코트장 + 시작 시각 (예: 양벌돔20시, 양벌돔20시30분). m.calTitle이 있으면 그걸 쓴다.
-export const defaultCalTitle = (m: Pick<Match, 'court' | 'start'>) => {
+// 기본 이름: 코트장 + 시작 시각 + 코트 번호 (예: 양벌돔12시4번, 양벌돔20시30분3,4번).
+// m.calTitle이 있으면 그걸 쓴다.
+type CalFields = Pick<Match, 'court' | 'start' | 'courtNo'>
+export const defaultCalTitle = (m: CalFields) => {
   const [h, min] = (m.start || '00:00').split(':').map(Number)
-  return `${m.court}${h}시${min ? `${min}분` : ''}`
+  const no = (m.courtNo || '').replace(/\s+/g, '').replace(/번$/, '')
+  return `${m.court}${h}시${min ? `${min}분` : ''}${no ? `${no}번` : ''}`
 }
-export const calTitle = (m: Pick<Match, 'court' | 'start' | 'calTitle'>) => m.calTitle?.trim() || defaultCalTitle(m)
+export const calTitle = (m: CalFields & Pick<Match, 'calTitle'>) => m.calTitle?.trim() || defaultCalTitle(m)
 const courtLabel = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
 // 주소가 있으면 캘린더 앱이 지도로 연결할 수 있게 주소를 장소로 쓴다.
 const calPlace = (m: Match) => (m.address ? `${m.court}, ${m.address}` : courtLabel(m))

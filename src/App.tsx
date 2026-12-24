@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useStore, ID_RE, type Auth, type SetDb } from './store'
 import {
-  won, fmtDate, hours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
+  won, fmtDate, hours, addHours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
   summarize, payState, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
   type Summary,
 } from './utils'
@@ -16,6 +16,8 @@ type Patch = (fn: (m: Match) => Match) => void
 
 const TABS: [Tab, string][] = [['home', '홈'], ['schedule', '일정'], ['new', '등록'], ['guests', '게스트'], ['settle', '정산']]
 const P_STATUS: ParticipantStatus[] = ['대기', '확정', '취소', '노쇼']
+const DURATIONS = [1, 2, 3, 4]
+const HOME_LIMIT = 5
 const newGuest = (name: string): Guest => ({ id: uid(), name, gender: '', level: '', group: '', fav: false, note: '' })
 const blank = (): MatchDraft => ({
   date: '', start: '18:00', end: '20:00', court: '', address: '', courtNo: '', indoor: '', type: '혼복',
@@ -24,17 +26,18 @@ const blank = (): MatchDraft => ({
 
 export default function App() {
   const [db, setDb, auth] = useStore()
-  const [tab, setTab] = useState<Tab>('home')
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [editing, setEditing] = useState<Match | null>(null)
+  const { view, nav, back } = useHistoryView()
   if (auth.status !== 'ready') return <Gate auth={auth} />
 
+  const { tab, openId, editId } = view
+  const editing = (editId && db.matches.find((m) => m.id === editId)) || null
   const matches = [...db.matches].sort((a, b) => startsAt(a).getTime() - startsAt(b).getTime())
   const upcoming = matches.filter(isUpcoming)
   const open = db.matches.find((m) => m.id === openId)
   const patchMatch = (id: string, fn: (m: Match) => Match) =>
     setDb((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? fn(m) : m)) }))
-  const go = (t: Tab) => { setTab(t); setOpenId(null); if (t !== 'new') setEditing(null) }
+  const go = (t: Tab) => nav({ tab: t, openId: null, editId: null })
+  const setOpenId = (id: string) => nav({ ...view, openId: id })
 
   return (
     <div className="app">
@@ -50,15 +53,15 @@ export default function App() {
       <main>
         {open ? (
           <Detail m={open} db={db} setDb={setDb} patch={(fn) => patchMatch(open.id, fn)}
-            back={() => setOpenId(null)}
-            edit={() => { setEditing(open); setOpenId(null); setTab('new') }} />
+            back={back}
+            edit={() => nav({ tab: 'new', openId: null, editId: open.id })} />
         ) : tab === 'home' ? (
           <Home matches={matches} upcoming={upcoming} onOpen={setOpenId} onNew={() => go('new')} />
         ) : tab === 'schedule' ? (
           <Schedule matches={matches} onOpen={setOpenId} />
         ) : tab === 'new' ? (
           <Form key={editing?.id || 'new'} db={db} setDb={setDb} editing={editing}
-            done={(id) => { setEditing(null); setTab('schedule'); setOpenId(id) }} />
+            done={(id) => nav({ tab: 'schedule', openId: id, editId: null }, true)} />
         ) : tab === 'guests' ? (
           <Guests db={db} setDb={setDb} />
         ) : (
@@ -73,6 +76,68 @@ export default function App() {
       </nav>
     </div>
   )
+}
+
+// ── 화면 이동을 브라우저 기록에 남겨서 스와이프·뒤로가기 버튼으로 돌아갈 수 있게 한다 ──
+interface View { tab: Tab; openId: string | null; editId: string | null }
+interface HistState { view: View; depth: number }
+const HOME: View = { tab: 'home', openId: null, editId: null }
+const sameView = (a: View, b: View) => a.tab === b.tab && a.openId === b.openId && a.editId === b.editId
+const readState = (): HistState | null => {
+  const s = history.state as HistState | null
+  return s && s.view ? s : null
+}
+
+function useHistoryView() {
+  const [state, setState] = useState<HistState>(() => readState() || { view: HOME, depth: 0 })
+  const cur = useRef(state)
+  cur.current = state
+
+  useEffect(() => {
+    if (!readState()) history.replaceState(cur.current, '')
+    const onPop = () => setState(readState() || { view: HOME, depth: 0 })
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // 홈 화면에 추가해 앱처럼 열면 브라우저 스와이프가 없어서, 왼쪽 끝에서 오른쪽으로 밀면 뒤로 간다.
+  useEffect(() => {
+    const standalone = matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    if (!standalone) return
+    let sx = 0, sy = 0, tracking = false
+    const start = (e: TouchEvent) => {
+      const t = e.touches[0]
+      tracking = t.clientX < 28 && cur.current.depth > 0
+      sx = t.clientX; sy = t.clientY
+    }
+    const end = (e: TouchEvent) => {
+      if (!tracking) return
+      tracking = false
+      const t = e.changedTouches[0]
+      const dx = t.clientX - sx, dy = Math.abs(t.clientY - sy)
+      if (dx > 70 && dy < dx * 0.6) history.back()
+    }
+    window.addEventListener('touchstart', start, { passive: true })
+    window.addEventListener('touchend', end, { passive: true })
+    return () => { window.removeEventListener('touchstart', start); window.removeEventListener('touchend', end) }
+  }, [])
+
+  const nav = (view: View, replace = false) => {
+    const prev = cur.current
+    if (sameView(prev.view, view)) return
+    const next: HistState = { view, depth: replace ? prev.depth : prev.depth + 1 }
+    if (replace) history.replaceState(next, ''); else history.pushState(next, '')
+    setState(next)
+    window.scrollTo(0, 0)
+  }
+  // 앱 안에서 이동한 기록이 있으면 브라우저 뒤로가기, 없으면(새로고침 직후) 목록으로
+  const back = () => {
+    const prev = cur.current
+    if (prev.depth > 0) history.back()
+    else nav({ ...prev.view, openId: null, editId: null }, true)
+  }
+  return { view: state.view, nav, back }
 }
 
 const AUTH_MSG: Record<string, string> = {
@@ -137,6 +202,7 @@ function Gate({ auth }: { auth: Auth }) {
 function Home({ matches, upcoming, onOpen, onNew }: {
   matches: Match[]; upcoming: Match[]; onOpen: OnOpen; onNew: () => void
 }) {
+  const [all, setAll] = useState(false)
   const sums = upcoming.map((m): [Match, Summary] => [m, summarize(m)])
   const needed = sums.reduce((a, [, s]) => a + s.needed, 0)
   const unpaidPeople = matches.reduce((a, m) => a + (m.status === '취소' ? 0 : summarize(m).unpaidGuests.length), 0)
@@ -160,7 +226,13 @@ function Home({ matches, upcoming, onOpen, onNew }: {
       </div>
       {unpaid > 0 && <p className="note">코트는 부자인데 아직 돈이 안 들어왔어요.</p>}
       {unpaid === 0 && matches.some((m) => summarize(m).settled) && <p className="note ok">드디어 코트도 통장도 평화롭네요!</p>}
-      {sums.slice(0, 5).map(([m, s]) => <Card key={m.id} m={m} s={s} onOpen={onOpen} />)}
+      {sums.length > 0 && <h3>다가오는 코트 {sums.length}개</h3>}
+      {(all ? sums : sums.slice(0, HOME_LIMIT)).map(([m, s]) => <Card key={m.id} m={m} s={s} onOpen={onOpen} />)}
+      {sums.length > HOME_LIMIT && (
+        <button className="more" onClick={() => setAll((x) => !x)} aria-expanded={all}>
+          {all ? '접기' : `더보기 (${sums.length - HOME_LIMIT}개 더)`}
+        </button>
+      )}
     </>
   )
 }
@@ -213,9 +285,29 @@ function Form({ db, setDb, editing, done }: {
   const [addrErr, setAddrErr] = useState('')
   const set = <K extends keyof MatchDraft>(k: K, v: MatchDraft[K]) => setF((x) => ({ ...x, [k]: v }))
   const setCourt = (name: string) => {
-    const a = savedAddr(name) // 저장된 코트장을 고르면 주소 자동 입력
-    setF((x) => ({ ...x, court: name, ...(a ? { address: a } : {}) }))
+    // 저장된 코트장을 고르면 그 코트장 주소로 바꾼다.
+    // 새 이름을 입력하면, 직전 코트장에서 따라온 주소는 비우고 직접 검색한 주소는 그대로 둔다.
+    const find = (n: string) => db.courts.find((c) => c.name === n.trim())
+    setF((x) => {
+      const saved = find(name)
+      const prev = find(x.court)
+      const address = saved ? saved.address : prev && prev.address === x.address ? '' : x.address
+      return { ...x, court: name, address }
+    })
   }
+  // 등록된 코트장: 최근 등록 순, 입력 중이면 띄어쓰기·대소문자 무시하고 걸러서 보여준다.
+  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
+  const q = norm(f.court)
+  const known = db.courts.some((c) => c.name === f.court.trim())
+  const shownCourts = [...db.courts].reverse().filter((c) => known || !q || norm(c.name).includes(q))
+  const removeCourt = (name: string) => {
+    if (confirm(`'${name}'을(를) 코트장 목록에서 지울까요? (등록된 경기는 그대로예요)`))
+      setDb((d) => ({ ...d, courts: d.courts.filter((c) => c.name !== name) }))
+  }
+  const dur = hours(f.start, f.end)
+  // 시작 시각을 바꾸면 이용 시간을 유지하도록 종료 시각도 함께 옮긴다.
+  const setStart = (start: string) =>
+    setF((x) => ({ ...x, start, end: start && x.start ? addHours(start, hours(x.start, x.end)) : x.end }))
   const fee = f.feeAuto ? autoFee(f) : +f.fee
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -237,12 +329,30 @@ function Form({ db, setDb, editing, done }: {
       <h2>{editing ? '경기 수정' : '+ 코트 재산 늘리기'}</h2>
       <label>날짜 {f.date && <small>{fmtDate(f.date)}</small>}<input type="date" required value={f.date} onChange={(e) => set('date', e.target.value)} /></label>
       <div className="two">
-        <label>시작<input type="time" value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
+        <label>시작<input type="time" value={f.start} onChange={(e) => setStart(e.target.value)} /></label>
         <label>종료<input type="time" value={f.end} onChange={(e) => set('end', e.target.value)} /></label>
       </div>
-      <small className="hint">이용 시간 {hours(f.start, f.end)}시간</small>
-      <label>코트장 이름<input list="courts" required placeholder="양벌돔" value={f.court} onChange={(e) => setCourt(e.target.value)} /></label>
-      <datalist id="courts">{db.courts.map((c) => <option key={c.name} value={c.name}>{c.address}</option>)}</datalist>
+      <div className="seg dur" role="group" aria-label="이용 시간">
+        {DURATIONS.map((n) => (
+          <button type="button" key={n} className={dur === n ? 'on' : ''} aria-pressed={dur === n}
+            onClick={() => set('end', addHours(f.start, n))}>{n}시간</button>
+        ))}
+      </div>
+      <small className="hint">이용 시간 {dur}시간 · 시작 시각을 바꾸면 이용 시간은 그대로 유지돼요</small>
+      <label>코트장 이름<input required placeholder="양벌돔" value={f.court} onChange={(e) => setCourt(e.target.value)} /></label>
+      {db.courts.length > 0 && (
+        <div className="courts">
+          <small className="hint">{shownCourts.length ? '등록된 코트장 · 누르면 주소까지 채워져요' : '새 코트장으로 등록돼요'}</small>
+          <div className="chips">
+            {shownCourts.map((c) => (
+              <span key={c.name} className={`chipbtn ${c.name === f.court.trim() ? 'on' : ''}`}>
+                <button type="button" onClick={() => setCourt(c.name)} title={c.address}>{c.name}</button>
+                <button type="button" className="x" aria-label={`${c.name} 목록에서 삭제`} onClick={() => removeCourt(c.name)}>×</button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <label>코트장 주소
         <div className="addr">
           <input readOnly placeholder="주소 검색을 눌러 주세요" value={f.address || ''} onClick={() => setSearching(true)} />
@@ -265,17 +375,38 @@ function Form({ db, setDb, editing, done }: {
         <label>모집 인원(호스트 포함)<input type="number" min="1" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} /></label>
       </div>
       <label className="check"><input type="checkbox" checked={f.hostPlays} onChange={(e) => set('hostPlays', e.target.checked)} />호스트도 경기에 참여해요</label>
-      <div className="two">
-        <label>코트 대관료<input type="number" min="0" value={f.rent} onChange={(e) => set('rent', e.target.value)} /></label>
-        <label>기타 비용(공값·조명)<input type="number" min="0" value={f.extra} onChange={(e) => set('extra', e.target.value)} /></label>
-      </div>
-      <label>게스트 참가비 {f.feeAuto && <small>자동 계산</small>}
-        <input type="number" disabled={f.feeAuto} value={f.feeAuto ? autoFee(f) : f.fee} onChange={(e) => set('fee', e.target.value)} /></label>
+      <Money label="코트 대관료" value={f.rent} onChange={(v) => set('rent', v)} />
+      <Money label="기타 비용(공값·조명)" value={f.extra} onChange={(v) => set('extra', v)} />
+      <Money label={<>게스트 참가비 {f.feeAuto && <small>자동 계산 · 1인 {won(autoFee(f))}</small>}</>}
+        value={f.feeAuto ? autoFee(f) : f.fee} disabled={f.feeAuto} onChange={(v) => set('fee', v)} />
       <label className="check"><input type="checkbox" checked={f.feeAuto} onChange={(e) => set('feeAuto', e.target.checked)} />N빵으로 자동 계산</label>
       <label>모집 경로<input placeholder="카톡, 밴드, 지인" value={f.source} onChange={(e) => set('source', e.target.value)} /></label>
       <label>메모<textarea rows={2} value={f.memo} onChange={(e) => set('memo', e.target.value)} /></label>
       <button className="cta" type="submit">{editing ? '수정 저장' : '경기 등록'}</button>
     </form>
+  )
+}
+
+const STEPS: [number, string][] = [[10000, '+1만'], [5000, '+5천'], [1000, '+1천']]
+
+// 금액 입력: 직접 입력도 되고, +1만/+5천/+1천 버튼으로 쌓아 올릴 수도 있다.
+function Money({ label, value, onChange, disabled }: {
+  label: ReactNode; value: number | string; onChange: (v: number | string) => void; disabled?: boolean
+}) {
+  const n = +value || 0
+  return (
+    <div className="money">
+      <label>{label}
+        <input type="number" inputMode="numeric" min="0" step="1000" disabled={disabled} value={value}
+          onChange={(e) => onChange(e.target.value)} />
+      </label>
+      {!disabled && (
+        <div className="chips">
+          {STEPS.map(([d, t]) => <button type="button" key={d} onClick={() => onChange(n + d)}>{t}</button>)}
+          <button type="button" className="reset" onClick={() => onChange(0)} disabled={n === 0}>초기화</button>
+        </div>
+      )}
+    </div>
   )
 }
 
