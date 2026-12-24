@@ -1,29 +1,39 @@
-import { useState } from 'react'
-import { useStore, ID_RE } from './store'
+import { useState, type FormEvent } from 'react'
+import { useStore, ID_RE, type Auth, type SetDb } from './store'
 import {
   won, fmtDate, hours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
   summarize, payState, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
+  type Summary,
 } from './utils'
+import type {
+  DB, Gender, Guest, Indoor, Match, MatchDraft, MatchType, Participant, ParticipantStatus,
+} from './types'
 
-const TABS = [['home', '홈'], ['schedule', '일정'], ['new', '등록'], ['guests', '게스트'], ['settle', '정산']]
-const blank = () => ({
+type Tab = 'home' | 'schedule' | 'new' | 'guests' | 'settle'
+type OnOpen = (id: string) => void
+type Patch = (fn: (m: Match) => Match) => void
+
+const TABS: [Tab, string][] = [['home', '홈'], ['schedule', '일정'], ['new', '등록'], ['guests', '게스트'], ['settle', '정산']]
+const P_STATUS: ParticipantStatus[] = ['대기', '확정', '취소', '노쇼']
+const newGuest = (name: string): Guest => ({ id: uid(), name, gender: '', level: '', group: '', fav: false, note: '' })
+const blank = (): MatchDraft => ({
   date: '', start: '18:00', end: '20:00', court: '', courtNo: '', indoor: '', type: '혼복',
   capacity: 4, hostPlays: true, rent: 0, extra: 0, fee: 0, feeAuto: true, source: '', memo: '',
 })
 
 export default function App() {
   const [db, setDb, auth] = useStore()
-  const [tab, setTab] = useState('home')
-  const [openId, setOpenId] = useState(null)
-  const [editing, setEditing] = useState(null)
+  const [tab, setTab] = useState<Tab>('home')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Match | null>(null)
   if (auth.status !== 'ready') return <Gate auth={auth} />
 
-  const matches = [...db.matches].sort((a, b) => startsAt(a) - startsAt(b))
+  const matches = [...db.matches].sort((a, b) => startsAt(a).getTime() - startsAt(b).getTime())
   const upcoming = matches.filter(isUpcoming)
   const open = db.matches.find((m) => m.id === openId)
-  const patchMatch = (id, fn) =>
+  const patchMatch = (id: string, fn: (m: Match) => Match) =>
     setDb((d) => ({ ...d, matches: d.matches.map((m) => (m.id === id ? fn(m) : m)) }))
-  const go = (t) => { setTab(t); setOpenId(null); if (t !== 'new') setEditing(null) }
+  const go = (t: Tab) => { setTab(t); setOpenId(null); if (t !== 'new') setEditing(null) }
 
   return (
     <div className="app">
@@ -64,7 +74,7 @@ export default function App() {
   )
 }
 
-const AUTH_MSG = {
+const AUTH_MSG: Record<string, string> = {
   invalid_credentials: '아이디 또는 비밀번호가 맞지 않아요.',
   user_already_exists: '이미 사용 중인 아이디예요.',
   weak_password: '비밀번호를 6자 이상으로 정해 주세요.',
@@ -73,14 +83,14 @@ const AUTH_MSG = {
   email_not_confirmed: 'Supabase에서 이메일 확인(Confirm email)을 꺼 주세요.',
 }
 
-function Gate({ auth }) {
+function Gate({ auth }: { auth: Auth }) {
   const [signup, setSignup] = useState(false)
   const [id, setId] = useState('')
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const submit = async (e) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const v = id.trim().toLowerCase()
     if (!v.includes('@') && !ID_RE.test(v)) return setErr('아이디는 영문 소문자·숫자·_ . - 로 3~20자예요.')
@@ -88,7 +98,7 @@ function Gate({ auth }) {
     setBusy(true); setErr('')
     const { data, error } = signup ? await auth.signUp(v, pw) : await auth.signIn(v, pw)
     setBusy(false)
-    if (error) return setErr(AUTH_MSG[error.code] || error.message)
+    if (error) return setErr((error.code && AUTH_MSG[error.code]) || error.message)
     if (signup && !data.session) setErr(AUTH_MSG.email_not_confirmed)
   }
   const toggle = () => { setSignup((s) => !s); setErr(''); setPw(''); setPw2('') }
@@ -123,8 +133,10 @@ function Gate({ auth }) {
   )
 }
 
-function Home({ matches, upcoming, onOpen, onNew }) {
-  const sums = upcoming.map((m) => [m, summarize(m)])
+function Home({ matches, upcoming, onOpen, onNew }: {
+  matches: Match[]; upcoming: Match[]; onOpen: OnOpen; onNew: () => void
+}) {
+  const sums = upcoming.map((m): [Match, Summary] => [m, summarize(m)])
   const needed = sums.reduce((a, [, s]) => a + s.needed, 0)
   const unpaidPeople = matches.reduce((a, m) => a + (m.status === '취소' ? 0 : summarize(m).unpaidGuests.length), 0)
   const unpaid = matches.reduce((a, m) => a + (m.status === '취소' ? 0 : summarize(m).unpaid), 0)
@@ -151,9 +163,11 @@ function Home({ matches, upcoming, onOpen, onNew }) {
     </>
   )
 }
-const Stat = ({ label, v, warn }) => <div className={`stat ${warn ? 'warn' : ''}`}><em>{v}</em><span>{label}</span></div>
 
-function Card({ m, s, onOpen }) {
+const Stat = ({ label, v, warn }: { label: string; v: string; warn?: boolean }) =>
+  <div className={`stat ${warn ? 'warn' : ''}`}><em>{v}</em><span>{label}</span></div>
+
+function Card({ m, s, onOpen }: { m: Match; s: Summary; onOpen: OnOpen }) {
   const pct = Math.min(100, Math.round((s.seats / m.capacity) * 100))
   return (
     <button className="card" onClick={() => onOpen(m.id)}>
@@ -168,8 +182,8 @@ function Card({ m, s, onOpen }) {
   )
 }
 
-function Schedule({ matches, onOpen }) {
-  const [show, setShow] = useState('upcoming')
+function Schedule({ matches, onOpen }: { matches: Match[]; onOpen: OnOpen }) {
+  const [show, setShow] = useState<'upcoming' | 'past'>('upcoming')
   const list = matches.filter((m) => (show === 'upcoming' ? isUpcoming(m) : !isUpcoming(m)))
   return (
     <>
@@ -186,19 +200,22 @@ function Schedule({ matches, onOpen }) {
   )
 }
 
-function Form({ db, setDb, editing, done }) {
-  const [f, setF] = useState(editing || blank())
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+function Form({ db, setDb, editing, done }: {
+  db: DB; setDb: SetDb; editing: Match | null; done: (id: string) => void
+}) {
+  const [f, setF] = useState<MatchDraft>(editing || blank())
+  const set = <K extends keyof MatchDraft>(k: K, v: MatchDraft[K]) => setF((x) => ({ ...x, [k]: v }))
   const fee = f.feeAuto ? autoFee(f) : +f.fee
-  const submit = (e) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    const m = { ...f, fee, capacity: +f.capacity, rent: +f.rent, extra: +f.extra }
+    const base = { ...f, fee, capacity: +f.capacity, rent: +f.rent, extra: +f.extra }
     if (editing) {
+      const m: Match = { ...editing, ...base }
       setDb((d) => ({ ...d, matches: d.matches.map((x) => (x.id === m.id ? m : x)) }))
       return done(m.id)
     }
-    const nm = { ...m, id: uid(), status: '예정', participants: [] }
-    setDb((d) => ({ ...d, matches: [...d.matches, nm], courts: [...new Set([...d.courts, m.court])].filter(Boolean) }))
+    const nm: Match = { ...base, id: uid(), status: '예정', participants: [] }
+    setDb((d) => ({ ...d, matches: [...d.matches, nm], courts: [...new Set([...d.courts, nm.court])].filter(Boolean) }))
     done(nm.id)
   }
   return (
@@ -214,10 +231,10 @@ function Form({ db, setDb, editing, done }) {
       <datalist id="courts">{db.courts.map((c) => <option key={c} value={c} />)}</datalist>
       <div className="two">
         <label>코트 번호<input placeholder="3, 4" value={f.courtNo} onChange={(e) => set('courtNo', e.target.value)} /></label>
-        <label>실내/실외<select value={f.indoor} onChange={(e) => set('indoor', e.target.value)}><option value="">선택 안 함</option><option>실내</option><option>실외</option></select></label>
+        <label>실내/실외<select value={f.indoor} onChange={(e) => set('indoor', e.target.value as Indoor)}><option value="">선택 안 함</option><option>실내</option><option>실외</option></select></label>
       </div>
       <div className="two">
-        <label>경기 종류<select value={f.type} onChange={(e) => set('type', e.target.value)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label>경기 종류<select value={f.type} onChange={(e) => set('type', e.target.value as MatchType)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label>모집 인원(호스트 포함)<input type="number" min="1" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} /></label>
       </div>
       <label className="check"><input type="checkbox" checked={f.hostPlays} onChange={(e) => set('hostPlays', e.target.checked)} />호스트도 경기에 참여해요</label>
@@ -229,26 +246,33 @@ function Form({ db, setDb, editing, done }) {
         <input type="number" disabled={f.feeAuto} value={f.feeAuto ? autoFee(f) : f.fee} onChange={(e) => set('fee', e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={f.feeAuto} onChange={(e) => set('feeAuto', e.target.checked)} />N빵으로 자동 계산</label>
       <label>모집 경로<input placeholder="카톡, 밴드, 지인" value={f.source} onChange={(e) => set('source', e.target.value)} /></label>
-      <label>메모<textarea rows="2" value={f.memo} onChange={(e) => set('memo', e.target.value)} /></label>
+      <label>메모<textarea rows={2} value={f.memo} onChange={(e) => set('memo', e.target.value)} /></label>
       <button className="cta" type="submit">{editing ? '수정 저장' : '경기 등록'}</button>
     </form>
   )
 }
 
-function Detail({ m, db, setDb, patch, back, edit }) {
+function Detail({ m, db, setDb, patch, back, edit }: {
+  m: Match; db: DB; setDb: SetDb; patch: Patch; back: () => void; edit: () => void
+}) {
   const s = summarize(m)
   const [name, setName] = useState('')
   const [copied, setCopied] = useState('')
-  const copy = async (t, k) => { try { await navigator.clipboard.writeText(t) } catch {} setCopied(k); setTimeout(() => setCopied(''), 1500) }
-  const add = (e) => {
+  const copy = async (t: string, k: string) => {
+    try { await navigator.clipboard.writeText(t) } catch { /* 클립보드 권한 없음 */ }
+    setCopied(k); setTimeout(() => setCopied(''), 1500)
+  }
+  const add = (e: FormEvent) => {
     e.preventDefault()
     const n = name.trim(); if (!n) return
     let g = db.guests.find((x) => x.name === n)
-    if (!g) { g = { id: uid(), name: n, gender: '', level: '', group: '', fav: false, note: '' }; setDb((d) => ({ ...d, guests: [...d.guests, g] })) }
-    patch((x) => ({ ...x, participants: [...x.participants, { id: uid(), guestId: g.id, name: n, fee: x.fee, paid: 0, status: '확정' }] }))
+    if (!g) { const ng = newGuest(n); g = ng; setDb((d) => ({ ...d, guests: [...d.guests, ng] })) }
+    const guestId = g.id
+    patch((x) => ({ ...x, participants: [...x.participants, { id: uid(), guestId, name: n, fee: x.fee, paid: 0, status: '확정' }] }))
     setName('')
   }
-  const upd = (pid, ch) => patch((x) => ({ ...x, participants: x.participants.map((p) => (p.id === pid ? { ...p, ...ch } : p)) }))
+  const upd = (pid: string, ch: Partial<Participant>) =>
+    patch((x) => ({ ...x, participants: x.participants.map((p) => (p.id === pid ? { ...p, ...ch } : p)) }))
   const del = () => { if (confirm('이 경기를 삭제할까요?')) { setDb((d) => ({ ...d, matches: d.matches.filter((x) => x.id !== m.id) })); back() } }
   return (
     <div className="detail">
@@ -282,7 +306,7 @@ function Detail({ m, db, setDb, patch, back, edit }) {
           <div className="row"><b>{p.name}</b><span className={`chip ${payState(p) === '입금 완료' ? 'ok' : 'bad'}`}>{payState(p)}</span></div>
           <div className="row sub">
             <span>{won(p.fee)} · 입금 {won(p.paid)}</span>
-            <select value={p.status} onChange={(e) => upd(p.id, { status: e.target.value })}>{['대기', '확정', '취소', '노쇼'].map((x) => <option key={x}>{x}</option>)}</select>
+            <select value={p.status} onChange={(e) => upd(p.id, { status: e.target.value as ParticipantStatus })}>{P_STATUS.map((x) => <option key={x}>{x}</option>)}</select>
           </div>
           <div className="acts">
             <button onClick={() => upd(p.id, { paid: p.paid >= p.fee ? 0 : p.fee })}>{p.paid >= p.fee ? '입금 취소' : '입금 확인'}</button>
@@ -300,10 +324,10 @@ function Detail({ m, db, setDb, patch, back, edit }) {
   )
 }
 
-function Guests({ db, setDb }) {
+function Guests({ db, setDb }: { db: DB; setDb: SetDb }) {
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
-  const stat = (g) => {
+  const stat = (g: Guest) => {
     let played = 0, unpaid = 0, cancel = 0, noshow = 0
     db.matches.forEach((m) => m.participants.filter((p) => p.guestId === g.id).forEach((p) => {
       if (p.status === '확정') played++
@@ -313,11 +337,17 @@ function Guests({ db, setDb }) {
     }))
     return { played, unpaid, cancel, noshow }
   }
-  const upd = (id, ch) => setDb((d) => ({ ...d, guests: d.guests.map((g) => (g.id === id ? { ...g, ...ch } : g)) }))
-  const list = db.guests.filter((g) => g.name.includes(q)).sort((a, b) => b.fav - a.fav)
+  const upd = (id: string, ch: Partial<Guest>) =>
+    setDb((d) => ({ ...d, guests: d.guests.map((g) => (g.id === id ? { ...g, ...ch } : g)) }))
+  const list = db.guests.filter((g) => g.name.includes(q)).sort((a, b) => Number(b.fav) - Number(a.fav))
+  const addGuest = (e: FormEvent) => {
+    e.preventDefault()
+    const n = name.trim()
+    if (n) { setDb((d) => ({ ...d, guests: [...d.guests, newGuest(n)] })); setName('') }
+  }
   return (
     <>
-      <form className="add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { setDb((d) => ({ ...d, guests: [...d.guests, { id: uid(), name: name.trim(), gender: '', level: '', group: '', fav: false, note: '' }] })); setName('') } }}>
+      <form className="add" onSubmit={addGuest}>
         <input placeholder="새 게스트 이름" value={name} onChange={(e) => setName(e.target.value)} />
         <button className="cta">추가</button>
       </form>
@@ -332,7 +362,7 @@ function Guests({ db, setDb }) {
             <div className="row sub"><span>참여 {s.played}회 · 취소 {s.cancel} · 노쇼 {s.noshow}</span>
               <span className={s.unpaid ? 'bad' : ''}>미입금 {won(s.unpaid)}</span></div>
             <div className="two">
-              <select value={g.gender} onChange={(e) => upd(g.id, { gender: e.target.value })}><option value="">성별</option><option>남</option><option>여</option></select>
+              <select value={g.gender} onChange={(e) => upd(g.id, { gender: e.target.value as Gender })}><option value="">성별</option><option>남</option><option>여</option></select>
               <input placeholder="소속 모임" value={g.group} onChange={(e) => upd(g.id, { group: e.target.value })} />
             </div>
             <input placeholder="구력/실력" value={g.level} onChange={(e) => upd(g.id, { level: e.target.value })} />
@@ -344,20 +374,22 @@ function Guests({ db, setDb }) {
   )
 }
 
-function Settle({ matches, onOpen, account, setAccount }) {
-  const rows = matches.filter((m) => m.status !== '취소').map((m) => [m, summarize(m)])
+function Settle({ matches, onOpen, account, setAccount }: {
+  matches: Match[]; onOpen: OnOpen; account: string; setAccount: (a: string) => void
+}) {
+  const rows = matches.filter((m) => m.status !== '취소').map((m): [Match, Summary] => [m, summarize(m)])
   const open = rows.filter(([, s]) => s.unpaid > 0)
   const month = new Date().toISOString().slice(0, 7)
   const mine = rows.filter(([m]) => m.date.startsWith(month))
-  const sum = (f) => mine.reduce((a, [m, s]) => a + f(m, s), 0)
+  const sum = (f: (m: Match, s: Summary) => number) => mine.reduce((a, [m, s]) => a + f(m, s), 0)
   return (
     <>
       <label className="acct">입금 계좌 (입금 안내 문구에 들어가요)<input placeholder="은행 000-0000-0000 예금주" value={account} onChange={(e) => setAccount(e.target.value)} /></label>
       <div className="stats">
         <Stat label="이번 달 테니스" v={`${sum((m) => hours(m.start, m.end))}시간`} />
         <Stat label="대관료·기타" v={won(sum((m) => totalCost(m)))} />
-        <Stat label="입금액" v={won(sum((m, s) => s.paid))} />
-        <Stat label="실제 내 부담" v={won(sum((m, s) => s.hostCost))} />
+        <Stat label="입금액" v={won(sum((_m, s) => s.paid))} />
+        <Stat label="실제 내 부담" v={won(sum((_m, s) => s.hostCost))} />
       </div>
       <h3>돌려받을 내 돈</h3>
       {open.length === 0 && <p className="empty">드디어 코트도 통장도 평화롭네요!</p>}

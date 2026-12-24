@@ -7,6 +7,7 @@ Node 18 이상이 필요합니다 (`nvm use 24`).
 ```bash
 npm install
 npm run dev
+npm run typecheck   # TypeScript 타입 검사 (build 시에도 실행됨)
 ```
 
 ## Supabase 연동
