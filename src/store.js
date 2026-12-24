@@ -3,6 +3,13 @@ import { supabase } from './supabase'
 
 const KEY = 'court-rich:v1'
 const empty = { matches: [], guests: [], courts: [], account: '' }
+// Supabase 로그인은 이메일 형식이 필요해서, 아이디는 내부용 주소로 바꿔 쓴다.
+// '@'가 들어 있으면 실제 이메일로 그대로 쓴다.
+const ID_DOMAIN = 'court-rich.app'
+export const ID_RE = /^[a-z0-9_.-]{3,20}$/
+const toEmail = (id) => (id.includes('@') ? id : `${id}@${ID_DOMAIN}`)
+const toName = (email) => email.replace(`@${ID_DOMAIN}`, '')
+
 const readLocal = () => {
   try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY)) } } catch { return empty }
 }
@@ -86,8 +93,9 @@ export function useStore() {
 
   const auth = {
     cloud, status, error, saving,
-    email: session?.user?.email || '',
-    signIn: (email) => supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } }),
+    name: toName(session?.user?.email || ''),
+    signIn: (id, password) => supabase.auth.signInWithPassword({ email: toEmail(id), password }),
+    signUp: (id, password) => supabase.auth.signUp({ email: toEmail(id), password }),
     signOut: () => supabase.auth.signOut(),
   }
   return [db, setDb, auth]

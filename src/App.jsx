@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore } from './store'
+import { useStore, ID_RE } from './store'
 import {
   won, fmtDate, hours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
   summarize, payState, recruitText, dunText,
@@ -30,7 +30,7 @@ export default function App() {
       <header className="top"><b>코트부자</b><span>코트는 부자, 관리는 스마트하게.</span>
         {auth.cloud && (
           <span className="sync">
-            {auth.error ? <em className="bad">저장 실패</em> : auth.saving ? '저장 중…' : '저장됨'}
+            {auth.name} · {auth.error ? <em className="bad">저장 실패</em> : auth.saving ? '저장 중…' : '저장됨'}
             <button className="link" onClick={auth.signOut}>로그아웃</button>
           </span>
         )}
@@ -64,18 +64,34 @@ export default function App() {
   )
 }
 
+const AUTH_MSG = {
+  invalid_credentials: '아이디 또는 비밀번호가 맞지 않아요.',
+  user_already_exists: '이미 사용 중인 아이디예요.',
+  weak_password: '비밀번호를 6자 이상으로 정해 주세요.',
+  email_address_invalid: '사용할 수 없는 아이디예요.',
+  over_request_rate_limit: '잠시 후 다시 시도해 주세요.',
+  email_not_confirmed: 'Supabase에서 이메일 확인(Confirm email)을 꺼 주세요.',
+}
+
 function Gate({ auth }) {
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [signup, setSignup] = useState(false)
+  const [id, setId] = useState('')
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const submit = async (e) => {
     e.preventDefault()
+    const v = id.trim().toLowerCase()
+    if (!v.includes('@') && !ID_RE.test(v)) return setErr('아이디는 영문 소문자·숫자·_ . - 로 3~20자예요.')
+    if (signup && pw !== pw2) return setErr('비밀번호가 서로 달라요.')
     setBusy(true); setErr('')
-    const { error } = await auth.signIn(email.trim())
+    const { data, error } = signup ? await auth.signUp(v, pw) : await auth.signIn(v, pw)
     setBusy(false)
-    if (error) setErr(error.message); else setSent(true)
+    if (error) return setErr(AUTH_MSG[error.code] || error.message)
+    if (signup && !data.session) setErr(AUTH_MSG.email_not_confirmed)
   }
+  const toggle = () => { setSignup((s) => !s); setErr(''); setPw(''); setPw2('') }
   return (
     <div className="app">
       <header className="top"><b>코트부자</b><span>코트는 부자, 관리는 스마트하게.</span></header>
@@ -90,19 +106,16 @@ function Gate({ auth }) {
               <button onClick={auth.signOut}>로그아웃</button>
             </div>
           </>
-        ) : sent ? (
-          <section className="hero">
-            <h1>메일함을 확인해 주세요!</h1>
-            <p>{email}로 로그인 링크를 보냈어요. 링크를 누르면 바로 시작돼요.</p>
-            <button className="cta" onClick={() => setSent(false)}>다른 이메일로 받기</button>
-          </section>
         ) : (
           <form className="form" onSubmit={submit}>
-            <h2>로그인</h2>
-            <p className="sub">이메일로 로그인 링크를 보내드려요. 어느 기기에서든 같은 데이터를 볼 수 있어요.</p>
-            <label>이메일<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <h2>{signup ? '회원가입' : '로그인'}</h2>
+            <p className="sub">어느 기기에서든 같은 아이디로 로그인하면 같은 데이터를 볼 수 있어요.</p>
+            <label>아이디<input required autoComplete="username" autoCapitalize="none" value={id} onChange={(e) => setId(e.target.value)} /></label>
+            <label>비밀번호<input type="password" required minLength={6} autoComplete={signup ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+            {signup && <label>비밀번호 확인<input type="password" required minLength={6} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>}
             {err && <p className="note">{err}</p>}
-            <button className="cta" type="submit" disabled={busy}>{busy ? '보내는 중…' : '로그인 링크 받기'}</button>
+            <button className="cta" type="submit" disabled={busy}>{busy ? '잠시만요…' : signup ? '가입하고 시작하기' : '로그인'}</button>
+            <button type="button" className="link" onClick={toggle}>{signup ? '이미 계정이 있어요 · 로그인' : '처음이에요 · 회원가입'}</button>
           </form>
         )}
       </main>

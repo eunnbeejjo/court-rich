@@ -13,7 +13,10 @@ npm run dev
 1. [supabase.com](https://supabase.com)에서 프로젝트 생성
 2. SQL Editor에서 [`supabase/schema.sql`](supabase/schema.sql) 실행
 3. `.env.example`을 `.env.local`로 복사하고 Project Settings > API의 URL과 publishable(anon) key 입력
-4. Authentication > URL Configuration에서 Site URL과 Redirect URLs에 `http://localhost:5173`과 배포 주소 추가
+4. Authentication > Sign In / Providers > Email에서 **Confirm email 끄기** (아이디/비밀번호 가입이 바로 되도록)
+
+로그인은 아이디/비밀번호 방식입니다. 아이디는 내부적으로 `아이디@court-rich.app`으로 저장되며, `@`를 넣으면 실제 이메일로 가입할 수도 있습니다.
+아이디 가입자는 비밀번호 찾기 메일을 받을 수 없으니, 비밀번호 분실 시 Supabase 대시보드(Authentication > Users)에서 재설정하세요.
 
 환경변수가 없으면 Supabase 없이 브라우저 `localStorage`에만 저장합니다.
 로그인하면 처음 한 번, 그 브라우저의 로컬 데이터를 계정으로 올립니다.
@@ -22,7 +25,6 @@ npm run dev
 1. GitHub에 푸시
 2. Vercel > Add New Project > 저장소 Import (Framework: Vite, 자동 인식)
 3. Environment Variables에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` 추가 후 Deploy
-4. 배포 주소를 Supabase Redirect URLs에 추가
 
 ## 구현 범위
 - 경기 등록/수정/삭제/취소, 참가비 N빵 자동 계산
