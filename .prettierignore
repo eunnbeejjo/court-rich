@@ -1,0 +1,7 @@
+dist
+node_modules
+public
+package-lock.json
+src/assets
+# 붙여 넣은 원본 BI 가이드라인 문서는 그대로 둔다
+docs

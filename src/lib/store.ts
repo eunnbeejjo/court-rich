@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import type { AuthError, AuthResponse, AuthTokenResponsePassword, Session } from '@supabase/supabase-js'
+import type {
+  AuthError,
+  AuthResponse,
+  AuthTokenResponsePassword,
+  Session,
+} from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Court, DB } from './types'
 
@@ -14,9 +19,10 @@ const toName = (email: string) => email.replace(`@${ID_DOMAIN}`, '')
 
 // 저장된 데이터를 현재 구조로 맞춘다. (예전 courts는 이름 문자열 배열이었다)
 const normalize = (raw: unknown): DB => {
-  const d = { ...empty, ...(raw && typeof raw === 'object' ? raw : {}) } as DB
+  const d: DB = { ...empty, ...(raw && typeof raw === 'object' ? raw : {}) }
   const courts = (d.courts as unknown[]).map((c) =>
-    typeof c === 'string' ? { name: c, address: '' } : (c as Court))
+    typeof c === 'string' ? { name: c, address: '' } : (c as Court),
+  )
   // 예전 참석 상태 정리: 취소한 게스트는 빼고, 노쇼는 확정으로 (참가비는 그대로 받을 돈)
   const matches = (d.matches || []).map((m) => ({
     ...m,
@@ -28,7 +34,11 @@ const normalize = (raw: unknown): DB => {
 }
 
 const readLocal = (): DB => {
-  try { return normalize(JSON.parse(localStorage.getItem(KEY) || '{}')) } catch { return empty }
+  try {
+    return normalize(JSON.parse(localStorage.getItem(KEY) || '{}'))
+  } catch {
+    return empty
+  }
 }
 
 const client = () => {
@@ -61,13 +71,19 @@ export function useStore(): [DB, SetDb, Auth] {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const loaded = useRef(false)
+  const lastUser = useRef<string | undefined>(undefined)
   const lastSaved = useRef('')
   const [sharedCourts, setSharedCourts] = useState<Court[]>([])
   const userId = session?.user?.id
 
   // 로컬 모드 저장
   useEffect(() => {
-    if (!cloud) try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* 저장 공간 부족 등 */ }
+    if (!cloud)
+      try {
+        localStorage.setItem(KEY, JSON.stringify(db))
+      } catch {
+        /* 저장 공간 부족 등 */
+      }
   }, [cloud, db])
 
   // 로그인 상태 구독
@@ -75,7 +91,19 @@ export function useStore(): [DB, SetDb, Auth] {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
-      if (!s) { loaded.current = false; lastSaved.current = ''; setDb(empty); setStatus('signedOut') }
+      const uid = s?.user?.id
+      if (uid && uid !== lastUser.current) {
+        loaded.current = false
+        setStatus('loading')
+      }
+      lastUser.current = uid
+      if (!s) {
+        loaded.current = false
+        lastSaved.current = ''
+        setDb(empty)
+        setSharedCourts([])
+        setStatus('signedOut')
+      }
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -86,16 +114,27 @@ export function useStore(): [DB, SetDb, Auth] {
     if (!sb || !userId) return
     let alive = true
     loaded.current = false
-    setStatus('loading')
-    ;(async () => {
-      const { data, error } = await sb.from('app_state').select('data').eq('user_id', userId).maybeSingle()
+    void (async () => {
+      const { data, error } = await sb
+        .from('app_state')
+        .select('data')
+        .eq('user_id', userId)
+        .maybeSingle()
       if (!alive) return
-      if (error) { setError(error.message); setStatus('error'); return }
+      if (error) {
+        setError(error.message)
+        setStatus('error')
+        return
+      }
       const next: DB = data ? normalize(data.data) : readLocal()
       if (!data) {
         const { error: e } = await sb.from('app_state').insert({ user_id: userId, data: next })
         if (!alive) return
-        if (e) { setError(e.message); setStatus('error'); return }
+        if (e) {
+          setError(e.message)
+          setStatus('error')
+          return
+        }
       }
       lastSaved.current = JSON.stringify(next)
       loaded.current = true
@@ -103,18 +142,25 @@ export function useStore(): [DB, SetDb, Auth] {
       setError('')
       setStatus('ready')
     })()
-    return () => { alive = false }
+    return () => {
+      alive = false
+    }
   }, [userId])
 
   // 공용 코트장 목록 (테이블이 아직 없으면 조용히 건너뛴다)
   useEffect(() => {
     const sb = supabase
-    if (!sb || !userId) { setSharedCourts([]); return }
+    if (!sb || !userId) return
     let alive = true
-    sb.from('courts').select('name, tag, address').order('created_at').then(({ data, error }) => {
-      if (alive && !error && data) setSharedCourts(data.map((c) => ({ ...c, shared: true })))
-    })
-    return () => { alive = false }
+    sb.from('courts')
+      .select('name, tag, address')
+      .order('created_at')
+      .then(({ data, error }) => {
+        if (alive && !error && data) setSharedCourts(data.map((c) => ({ ...c, shared: true })))
+      })
+    return () => {
+      alive = false
+    }
   }, [userId])
 
   // 변경 사항 저장 (0.6초 디바운스)
@@ -122,13 +168,20 @@ export function useStore(): [DB, SetDb, Auth] {
     const sb = supabase
     if (!sb || !userId || !loaded.current) return
     const json = JSON.stringify(db)
-    if (json === lastSaved.current) { setSaving(false); return }
+    if (json === lastSaved.current) {
+      setSaving(false)
+      return
+    }
     setSaving(true)
     const t = setTimeout(async () => {
-      const { error } = await sb.from('app_state')
+      const { error } = await sb
+        .from('app_state')
         .upsert({ user_id: userId, data: db, updated_at: new Date().toISOString() })
       if (error) setError(error.message)
-      else { lastSaved.current = json; setError('') }
+      else {
+        lastSaved.current = json
+        setError('')
+      }
       setSaving(false)
     }, 600)
     return () => clearTimeout(t)
@@ -137,20 +190,29 @@ export function useStore(): [DB, SetDb, Auth] {
   // 저장 전에 창을 닫으려 하면 경고
   useEffect(() => {
     if (!saving) return
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [saving])
 
   const auth: Auth = {
-    cloud, status, error, saving, sharedCourts,
+    cloud,
+    status,
+    error,
+    saving,
+    sharedCourts,
     addSharedCourt: (c) => {
       const sb = supabase
       if (!sb || !userId) return
       const row = { name: c.name, tag: c.tag || c.name, address: c.address }
-      sb.from('courts').insert(row).then(({ error }) => {
-        if (!error) setSharedCourts((list) => [...list, { ...row, shared: true }])
-      })
+      sb.from('courts')
+        .insert(row)
+        .then(({ error }) => {
+          if (!error) setSharedCourts((list) => [...list, { ...row, shared: true }])
+        })
     },
     name: toName(session?.user?.email || ''),
     signIn: (id, password) => client().auth.signInWithPassword({ email: toEmail(id), password }),

@@ -60,7 +60,11 @@ export function summarize(m: Match): Summary {
   const seats = (m.hostPlays ? 1 : 0) + going.length
   const hostShare = m.hostPlays ? m.fee : 0
   return {
-    receivable, paid, unpaid: receivable - paid, unpaidGuests, seats,
+    receivable,
+    paid,
+    unpaid: receivable - paid,
+    unpaidGuests,
+    seats,
     needed: Math.max(0, m.capacity - seats),
     full: seats >= m.capacity,
     settled: receivable > 0 && receivable === paid,
@@ -78,7 +82,11 @@ const range = (m: Match): [Date, Date] => {
   if (e <= s) e.setDate(e.getDate() + 1) // 자정을 넘기는 경기
   return [s, e]
 }
-const utc = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const utc = (d: Date) =>
+  d
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '')
 // 기본 이름: 코트장 + 시작 시각 + 코트 번호 (예: 양벌돔12시4번, 양벌돔20시30분3,4번).
 // m.calTitle이 있으면 그걸 쓴다.
 type CalFields = Pick<Match, 'court' | 'start' | 'courtNo'>
@@ -87,42 +95,81 @@ export const defaultCalTitle = (m: CalFields) => {
   const no = (m.courtNo || '').replace(/\s+/g, '').replace(/번$/, '')
   return `${m.court}${h}시${min ? `${min}분` : ''}${no ? `${no}번` : ''}`
 }
-export const calTitle = (m: CalFields & Pick<Match, 'calTitle'>) => m.calTitle?.trim() || defaultCalTitle(m)
-const courtLabel = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
+export const calTitle = (m: CalFields & Pick<Match, 'calTitle'>) =>
+  m.calTitle?.trim() || defaultCalTitle(m)
+const courtLabel = (m: Match) =>
+  `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
 // 주소가 있으면 캘린더 앱이 지도로 연결할 수 있게 주소를 장소로 쓴다.
 const calPlace = (m: Match) => (m.address ? `${m.court}, ${m.address}` : courtLabel(m))
 const calNote = (m: Match) => {
   const going = m.participants.map((p) => p.name)
-  return [courtLabel(m), `참가비 ${m.fee > 0 ? won(m.fee) : '무료'} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
-    .filter(Boolean).join('\n')
+  return [
+    courtLabel(m),
+    `참가비 ${m.fee > 0 ? won(m.fee) : '무료'} · 모집 ${m.capacity}명`,
+    going.length && `게스트: ${going.join(', ')}`,
+    m.memo,
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
-const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1')
+const esc = (t: string) =>
+  t
+    .replace(/\\/g, '\\\\')
+    .replace(/\n/g, '\\n')
+    .replace(/([,;])/g, '\\$1')
 
 export function icsText(list: Match[]) {
   const now = utc(new Date())
   const events = list.map((m) => {
     const [s, e] = range(m)
     return [
-      'BEGIN:VEVENT', `UID:${m.id}@court-rich`, `DTSTAMP:${now}`, `DTSTART:${utc(s)}`, `DTEND:${utc(e)}`,
-      `SUMMARY:${esc(calTitle(m))}`, `LOCATION:${esc(calPlace(m))}`, `DESCRIPTION:${esc(calNote(m))}`,
+      'BEGIN:VEVENT',
+      `UID:${m.id}@court-rich`,
+      `DTSTAMP:${now}`,
+      `DTSTART:${utc(s)}`,
+      `DTEND:${utc(e)}`,
+      `SUMMARY:${esc(calTitle(m))}`,
+      `LOCATION:${esc(calPlace(m))}`,
+      `DESCRIPTION:${esc(calNote(m))}`,
       m.status === '취소' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:테니스 경기', 'TRIGGER:-PT1H', 'END:VALARM',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:테니스 경기',
+      'TRIGGER:-PT1H',
+      'END:VALARM',
       'END:VEVENT',
     ].join('\r\n')
   })
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//court-rich//KO', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].join('\r\n')
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//court-rich//KO',
+    'CALSCALE:GREGORIAN',
+    ...events,
+    'END:VCALENDAR',
+  ].join('\r\n')
 }
 
 export function downloadIcs(list: Match[], name: string) {
-  const url = URL.createObjectURL(new Blob([icsText(list)], { type: 'text/calendar;charset=utf-8' }))
+  const url = URL.createObjectURL(
+    new Blob([icsText(list)], { type: 'text/calendar;charset=utf-8' }),
+  )
   const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.ics` })
-  document.body.appendChild(a); a.click(); a.remove()
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function googleCalUrl(m: Match) {
   const [s, e] = range(m)
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: calTitle(m), dates: `${utc(s)}/${utc(e)}`, location: calPlace(m), details: calNote(m) })
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: calTitle(m),
+    dates: `${utc(s)}/${utc(e)}`,
+    location: calPlace(m),
+    details: calNote(m),
+  })
   return `https://calendar.google.com/calendar/render?${q}`
 }
 
@@ -131,7 +178,10 @@ export const recruitText = (m: Match, s: Summary) =>
 // 아직 입금 확인 안 된 게스트 (참가비 없는 게스트는 제외)
 export const unpaidOf = (m: Match) => m.participants.filter((p) => p.fee > 0 && !isPaid(p))
 // "20:00" → "20시", "20:30" → "20시 30분"
-const hourText = (t: string) => { const [h, mm] = t.split(":").map(Number); return `${h}시${mm ? ` ${mm}분` : ""}` }
+const hourText = (t: string) => {
+  const [h, mm] = t.split(':').map(Number)
+  return `${h}시${mm ? ` ${mm}분` : ''}`
+}
 // 단톡방용 한 번에 보내는 입금 안내 (게스트마다 금액을 따로 정하지 않으니 경기 참가비 하나로 안내)
 export const groupDunText = (m: Match, account: string) =>
-  `🎾 ${fmtDate(m.date)} ${hourText(m.start)} ${m.court} 참가비 입금 부탁드립니댜 🙏\n1인 ${won(m.fee)}\n계좌: ${account || '(계좌번호 입력)'}`
+  `🎾 ${fmtDate(m.date)} ${hourText(m.start)} ${m.court} 참가비 입금 부탁드립니다🙏\n1인 ${won(m.fee)}\n계좌: ${account || '(계좌번호 입력)'}`

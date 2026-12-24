@@ -39,9 +39,9 @@ export interface Match {
 
 // 등록/수정 폼 상태: 숫자 칸은 입력 중에 문자열일 수 있다.
 type NumField = 'capacity' | 'rent' | 'extra' | 'fee'
-export type MatchDraft = Omit<Match, NumField | 'id' | 'status' | 'participants'> &
-  { [K in NumField]: number | string } &
-  Partial<Pick<Match, 'id' | 'status' | 'participants'>>
+export type MatchDraft = Omit<Match, NumField | 'id' | 'status' | 'participants'> & {
+  [K in NumField]: number | string
+} & Partial<Pick<Match, 'id' | 'status' | 'participants'>>
 
 export interface Guest {
   id: string
