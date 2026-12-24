@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { Court } from './types'
-import { PostcodeModal } from './Postcode'
+import type { Court } from '../lib/types'
+import { PostcodeModal } from './PostcodeModal'
 
 export const courtKey = (c: Court) => c.tag || c.name
 
