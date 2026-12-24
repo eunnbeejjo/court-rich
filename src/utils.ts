@@ -74,10 +74,12 @@ export const defaultCalTitle = (m: Pick<Match, 'court' | 'start'>) => {
   return `${m.court}${h}시${min ? `${min}분` : ''}`
 }
 export const calTitle = (m: Pick<Match, 'court' | 'start' | 'calTitle'>) => m.calTitle?.trim() || defaultCalTitle(m)
-const calPlace = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
+const courtLabel = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
+// 주소가 있으면 캘린더 앱이 지도로 연결할 수 있게 주소를 장소로 쓴다.
+const calPlace = (m: Match) => (m.address ? `${m.court}, ${m.address}` : courtLabel(m))
 const calNote = (m: Match) => {
   const going = m.participants.filter((p) => p.status !== '취소').map((p) => p.name)
-  return [`참가비 ${won(m.fee)} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
+  return [courtLabel(m), `참가비 ${won(m.fee)} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
     .filter(Boolean).join('\n')
 }
 const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1')
@@ -111,6 +113,6 @@ export function googleCalUrl(m: Match) {
 }
 
 export const recruitText = (m: Match, s: Summary) =>
-  `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${won(m.fee)}\n\n참여하실 분은 댓글/연락 주세요!`
+  `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${courtLabel(m)}${m.address ? `\n    ${m.address}` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${won(m.fee)}\n\n참여하실 분은 댓글/연락 주세요!`
 export const dunText = (m: Match, p: Participant, account: string) =>
   `안녕하세요! ${fmtDate(m.date)} ${m.start} ${m.court} 경기 참가비 ${won(p.fee - p.paid)} 입금 부탁드려요 🙏\n계좌: ${account || '(계좌번호 입력)'}`

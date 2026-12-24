@@ -19,6 +19,7 @@ export interface Match {
   start: string // HH:mm
   end: string // HH:mm
   court: string
+  address?: string // 도로명(또는 지번) 주소. 이전 데이터에는 없을 수 있음
   courtNo: string
   indoor: Indoor
   type: MatchType
@@ -51,9 +52,14 @@ export interface Guest {
   note: string
 }
 
+export interface Court {
+  name: string
+  address: string
+}
+
 export interface DB {
   matches: Match[]
   guests: Guest[]
-  courts: string[]
+  courts: Court[]
   account: string
 }

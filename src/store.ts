@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { AuthError, AuthResponse, AuthTokenResponsePassword, Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { DB } from './types'
+import type { Court, DB } from './types'
 
 const KEY = 'court-rich:v1'
 const empty: DB = { matches: [], guests: [], courts: [], account: '' }
@@ -12,8 +12,16 @@ export const ID_RE = /^[a-z0-9_.-]{3,20}$/
 const toEmail = (id: string) => (id.includes('@') ? id : `${id}@${ID_DOMAIN}`)
 const toName = (email: string) => email.replace(`@${ID_DOMAIN}`, '')
 
+// 저장된 데이터를 현재 구조로 맞춘다. (예전 courts는 이름 문자열 배열이었다)
+const normalize = (raw: unknown): DB => {
+  const d = { ...empty, ...(raw && typeof raw === 'object' ? raw : {}) } as DB
+  const courts = (d.courts as unknown[]).map((c) =>
+    typeof c === 'string' ? { name: c, address: '' } : (c as Court))
+  return { ...d, courts }
+}
+
 const readLocal = (): DB => {
-  try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return empty }
+  try { return normalize(JSON.parse(localStorage.getItem(KEY) || '{}')) } catch { return empty }
 }
 
 const client = () => {
@@ -73,7 +81,7 @@ export function useStore(): [DB, SetDb, Auth] {
       const { data, error } = await sb.from('app_state').select('data').eq('user_id', userId).maybeSingle()
       if (!alive) return
       if (error) { setError(error.message); setStatus('error'); return }
-      const next: DB = data ? { ...empty, ...(data.data as Partial<DB>) } : readLocal()
+      const next: DB = data ? normalize(data.data) : readLocal()
       if (!data) {
         const { error: e } = await sb.from('app_state').insert({ user_id: userId, data: next })
         if (!alive) return

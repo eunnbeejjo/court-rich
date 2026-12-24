@@ -5,8 +5,9 @@ import {
   summarize, payState, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
   type Summary,
 } from './utils'
+import { PostcodeModal, kakaoMapUrl, naverMapUrl } from './Postcode'
 import type {
-  DB, Gender, Guest, Indoor, Match, MatchDraft, MatchType, Participant, ParticipantStatus,
+  Court, DB, Gender, Guest, Indoor, Match, MatchDraft, MatchType, Participant, ParticipantStatus,
 } from './types'
 
 type Tab = 'home' | 'schedule' | 'new' | 'guests' | 'settle'
@@ -17,7 +18,7 @@ const TABS: [Tab, string][] = [['home', '홈'], ['schedule', '일정'], ['new', 
 const P_STATUS: ParticipantStatus[] = ['대기', '확정', '취소', '노쇼']
 const newGuest = (name: string): Guest => ({ id: uid(), name, gender: '', level: '', group: '', fav: false, note: '' })
 const blank = (): MatchDraft => ({
-  date: '', start: '18:00', end: '20:00', court: '', courtNo: '', indoor: '', type: '혼복',
+  date: '', start: '18:00', end: '20:00', court: '', address: '', courtNo: '', indoor: '', type: '혼복',
   capacity: 4, hostPlays: true, rent: 0, extra: 0, fee: 0, feeAuto: true, source: '', memo: '',
 })
 
@@ -203,19 +204,32 @@ function Schedule({ matches, onOpen }: { matches: Match[]; onOpen: OnOpen }) {
 function Form({ db, setDb, editing, done }: {
   db: DB; setDb: SetDb; editing: Match | null; done: (id: string) => void
 }) {
-  const [f, setF] = useState<MatchDraft>(editing || blank())
+  const savedAddr = (name: string) => db.courts.find((c) => c.name === name.trim())?.address || ''
+  const [f, setF] = useState<MatchDraft>(() => {
+    const d = editing || blank()
+    return { ...d, address: d.address || savedAddr(d.court) }
+  })
+  const [searching, setSearching] = useState(false)
+  const [addrErr, setAddrErr] = useState('')
   const set = <K extends keyof MatchDraft>(k: K, v: MatchDraft[K]) => setF((x) => ({ ...x, [k]: v }))
+  const setCourt = (name: string) => {
+    const a = savedAddr(name) // 저장된 코트장을 고르면 주소 자동 입력
+    setF((x) => ({ ...x, court: name, ...(a ? { address: a } : {}) }))
+  }
   const fee = f.feeAuto ? autoFee(f) : +f.fee
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const base = { ...f, fee, capacity: +f.capacity, rent: +f.rent, extra: +f.extra }
+    if (!f.address) { setAddrErr('코트장 주소를 검색해서 넣어 주세요.'); return }
+    const base = { ...f, court: f.court.trim(), fee, capacity: +f.capacity, rent: +f.rent, extra: +f.extra }
+    const court: Court = { name: base.court, address: f.address }
+    const courts = (list: Court[]) => [...list.filter((c) => c.name !== court.name), court]
     if (editing) {
       const m: Match = { ...editing, ...base }
-      setDb((d) => ({ ...d, matches: d.matches.map((x) => (x.id === m.id ? m : x)) }))
+      setDb((d) => ({ ...d, courts: courts(d.courts), matches: d.matches.map((x) => (x.id === m.id ? m : x)) }))
       return done(m.id)
     }
     const nm: Match = { ...base, id: uid(), status: '예정', participants: [] }
-    setDb((d) => ({ ...d, matches: [...d.matches, nm], courts: [...new Set([...d.courts, nm.court])].filter(Boolean) }))
+    setDb((d) => ({ ...d, courts: courts(d.courts), matches: [...d.matches, nm] }))
     done(nm.id)
   }
   return (
@@ -227,8 +241,21 @@ function Form({ db, setDb, editing, done }: {
         <label>종료<input type="time" value={f.end} onChange={(e) => set('end', e.target.value)} /></label>
       </div>
       <small className="hint">이용 시간 {hours(f.start, f.end)}시간</small>
-      <label>코트장<input list="courts" required value={f.court} onChange={(e) => set('court', e.target.value)} /></label>
-      <datalist id="courts">{db.courts.map((c) => <option key={c} value={c} />)}</datalist>
+      <label>코트장 이름<input list="courts" required placeholder="양벌돔" value={f.court} onChange={(e) => setCourt(e.target.value)} /></label>
+      <datalist id="courts">{db.courts.map((c) => <option key={c.name} value={c.name}>{c.address}</option>)}</datalist>
+      <label>코트장 주소
+        <div className="addr">
+          <input readOnly placeholder="주소 검색을 눌러 주세요" value={f.address || ''} onClick={() => setSearching(true)} />
+          <button type="button" onClick={() => setSearching(true)}>주소 검색</button>
+        </div>
+      </label>
+      {addrErr && !f.address && <p className="note">{addrErr}</p>}
+      {searching && (
+        <PostcodeModal onClose={() => setSearching(false)} onPick={({ address, buildingName }) => {
+          setF((x) => ({ ...x, address, court: x.court.trim() ? x.court : buildingName }))
+          setSearching(false)
+        }} />
+      )}
       <div className="two">
         <label>코트 번호<input placeholder="3, 4" value={f.courtNo} onChange={(e) => set('courtNo', e.target.value)} /></label>
         <label>실내/실외<select value={f.indoor} onChange={(e) => set('indoor', e.target.value as Indoor)}><option value="">선택 안 함</option><option>실내</option><option>실외</option></select></label>
@@ -279,6 +306,12 @@ function Detail({ m, db, setDb, patch, back, edit }: {
       <button className="link" onClick={back}>‹ 목록</button>
       <h2>{fmtDate(m.date)} {m.start}~{m.end}</h2>
       <p className="sub">{m.court}{m.courtNo && ` ${m.courtNo}번 코트`} · {m.type} · {hours(m.start, m.end)}시간{m.status === '취소' && ' · 취소됨'}</p>
+      {m.address && (
+        <p className="sub place">📍 {m.address}
+          <a href={kakaoMapUrl(m.address)} target="_blank" rel="noreferrer">카카오맵</a>
+          <a href={naverMapUrl(m.address)} target="_blank" rel="noreferrer">네이버지도</a>
+        </p>
+      )}
       <div className="stats">
         <Stat label="총 비용" v={won(totalCost(m))} />
         <Stat label="받을 금액" v={won(s.receivable)} />
