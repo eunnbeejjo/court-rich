@@ -48,12 +48,15 @@ export interface Summary {
   hostCost: number
 }
 
+// 입금 확인 여부: 확인을 눌렀거나, 예전 데이터처럼 참가비 이상 입금된 경우
+export const isPaid = (p: Participant) => !!p.paidAt || (p.fee > 0 && p.paid >= p.fee)
+
 // 호스트 본인 부담금은 게스트 미수금과 분리해서 계산한다.
 export function summarize(m: Match): Summary {
   const going = m.participants.filter((p) => p.status !== '취소')
   const receivable = going.reduce((s, p) => s + p.fee, 0)
-  const paid = going.reduce((s, p) => s + Math.min(p.paid, p.fee), 0)
-  const unpaidGuests = going.filter((p) => p.paid < p.fee)
+  const paid = going.reduce((s, p) => s + (isPaid(p) ? p.fee : Math.min(p.paid, p.fee)), 0)
+  const unpaidGuests = going.filter((p) => p.fee > 0 && !isPaid(p)) // 참가비 없는 게스트는 받을 돈이 없음
   const seats = (m.hostPlays ? 1 : 0) + going.length
   const hostShare = m.hostPlays ? m.fee : 0
   return {
@@ -66,7 +69,7 @@ export function summarize(m: Match): Summary {
   }
 }
 export const payState = (p: Participant) =>
-  p.paid <= 0 ? '미입금' : p.paid < p.fee ? '부분 입금' : '입금 완료'
+  isPaid(p) ? '입금 완료' : p.paid > 0 ? '부분 입금' : '미입금'
 
 // ── 캘린더 내보내기 ──
 const range = (m: Match): [Date, Date] => {
@@ -90,7 +93,7 @@ const courtLabel = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코�
 const calPlace = (m: Match) => (m.address ? `${m.court}, ${m.address}` : courtLabel(m))
 const calNote = (m: Match) => {
   const going = m.participants.filter((p) => p.status !== '취소').map((p) => p.name)
-  return [courtLabel(m), `참가비 ${won(m.fee)} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
+  return [courtLabel(m), `참가비 ${m.fee > 0 ? won(m.fee) : '무료'} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
     .filter(Boolean).join('\n')
 }
 const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1')
@@ -124,6 +127,6 @@ export function googleCalUrl(m: Match) {
 }
 
 export const recruitText = (m: Match, s: Summary) =>
-  `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${courtLabel(m)}${m.address ? `\n    ${m.address}` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${won(m.fee)}\n\n참여하실 분은 댓글/연락 주세요!`
+  `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${courtLabel(m)}${m.address ? `\n    ${m.address}` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${m.fee > 0 ? won(m.fee) : '무료'}\n\n참여하실 분은 댓글/연락 주세요!`
 export const dunText = (m: Match, p: Participant, account: string) =>
   `안녕하세요! ${fmtDate(m.date)} ${m.start} ${m.court} 경기 참가비 ${won(p.fee - p.paid)} 입금 부탁드려요 🙏\n계좌: ${account || '(계좌번호 입력)'}`

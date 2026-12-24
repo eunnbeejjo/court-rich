@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useStore, ID_RE, type Auth, type SetDb } from './store'
 import {
-  won, fmtDate, hours, addHours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
-  summarize, payState, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
+  won, fmtDate, hours, addHours, uid, isUpcoming, startsAt, totalCost, autoFee,
+  summarize, isPaid, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
   type Summary,
 } from './utils'
+import { Px, type PixelName } from './Pixel'
 import { PostcodeModal, kakaoMapUrl, naverMapUrl } from './Postcode'
 import type {
   Court, DB, Gender, Guest, Indoor, Match, MatchDraft, MatchType, Participant, ParticipantStatus,
@@ -14,14 +15,16 @@ type Tab = 'home' | 'schedule' | 'new' | 'guests' | 'settle'
 type OnOpen = (id: string) => void
 type Patch = (fn: (m: Match) => Match) => void
 
-const TABS: [Tab, string][] = [['home', '홈'], ['schedule', '일정'], ['new', '등록'], ['guests', '게스트'], ['settle', '정산']]
+const TABS: [Tab, string, PixelName][] = [['home', '홈', 'home'], ['schedule', '일정', 'calendar'], ['new', '등록', 'plus'], ['guests', '게스트', 'people'], ['settle', '정산', 'coin']]
 const P_STATUS: ParticipantStatus[] = ['대기', '확정', '취소', '노쇼']
 const DURATIONS = [1, 2, 3, 4]
+// 등록 화면 경기 종류 칩: 자주 쓰는 순서, 한 글자 표시 (저장 값은 '혼복' 등 그대로)
+const TYPE_CHIPS: [MatchType, string][] = [['혼복', '혼'], ['여복', '여'], ['남복', '남'], ['단식', '단'], ['잡복', '잡']]
 const HOME_LIMIT = 5
 const newGuest = (name: string): Guest => ({ id: uid(), name, gender: '', level: '', group: '', fav: false, note: '' })
 const blank = (): MatchDraft => ({
   date: '', start: '18:00', end: '20:00', court: '', address: '', courtNo: '', indoor: '', type: '혼복',
-  capacity: 4, hostPlays: true, rent: 0, extra: 0, fee: 0, feeAuto: true, source: '', memo: '',
+  capacity: 4, hostPlays: true, free: false, rent: 0, extra: 0, fee: 0, feeAuto: true, memo: '',
 })
 
 export default function App() {
@@ -41,7 +44,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="top"><b>코트부자</b><span>코트는 부자, 관리는 스마트하게.</span>
+      <header className="top"><Brand />
         {auth.cloud && (
           <span className="sync">
             {auth.name} · {auth.error ? <em className="bad">저장 실패</em> : auth.saving ? '저장 중…' : '저장됨'}
@@ -70,13 +73,17 @@ export default function App() {
         )}
       </main>
       <nav className="tabs">
-        {TABS.map(([k, l]) => (
-          <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => go(k)}>{l}</button>
+        {TABS.map(([k, l, icon]) => (
+          <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => go(k)}><Px name={icon} size={16} />{l}</button>
         ))}
       </nav>
     </div>
   )
 }
+
+const Brand = () => (
+  <span className="brand"><Px name="ball" size={20} /><b>코트부자</b><span>코트는 부자, 관리는 스마트하게</span></span>
+)
 
 // ── 화면 이동을 브라우저 기록에 남겨서 스와이프·뒤로가기 버튼으로 돌아갈 수 있게 한다 ──
 interface View { tab: Tab; openId: string | null; editId: string | null }
@@ -170,7 +177,7 @@ function Gate({ auth }: { auth: Auth }) {
   const toggle = () => { setSignup((s) => !s); setErr(''); setPw(''); setPw2('') }
   return (
     <div className="app">
-      <header className="top"><b>코트부자</b><span>코트는 부자, 관리는 스마트하게.</span></header>
+      <header className="top"><Brand /></header>
       <main>
         {auth.status === 'loading' ? (
           <p className="empty">코트 재산을 불러오는 중…</p>
@@ -215,6 +222,9 @@ function Home({ matches, upcoming, onOpen, onNew }: {
   return (
     <>
       <section className="hero">
+        <span className="hero-art" aria-hidden="true">
+          <Px name="ball" size={30} /><Px name="ball" size={18} className="b2" />
+        </span>
         <h1>{title}</h1>{sub && <p>{sub}</p>}
         <button className="cta" onClick={onNew}>+ 코트 재산 늘리기</button>
       </section>
@@ -241,17 +251,28 @@ const Stat = ({ label, v, warn }: { label: string; v: string; warn?: boolean }) 
   <div className={`stat ${warn ? 'warn' : ''}`}><em>{v}</em><span>{label}</span></div>
 
 function Card({ m, s, onOpen }: { m: Match; s: Summary; onOpen: OnOpen }) {
-  const pct = Math.min(100, Math.round((s.seats / m.capacity) * 100))
   return (
     <button className="card" onClick={() => onOpen(m.id)}>
-      <div className="row"><b>{fmtDate(m.date)} {m.start}~{m.end}</b><span className="chip">{m.type}</span></div>
+      <div className="row"><b>{fmtDate(m.date)} {m.start}~{m.end}</b><span className="chips">{m.free && <span className="chip ok">무료</span>}<span className="chip">{m.type}</span></span></div>
       <div className="sub">{m.court}{m.courtNo && ` · ${m.courtNo}번 코트`}</div>
-      <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+      <Slots m={m} seats={s.seats} />
       <div className="row sub">
         <span>{s.full ? '코트 만석!' : `${s.seats}/${m.capacity}명 · ${s.needed}자리 비어 있어요`}</span>
         <span className={s.unpaidGuests.length ? 'bad' : ''}>미입금 {s.unpaidGuests.length}명</span>
       </div>
     </button>
+  )
+}
+
+// 인원 칸: 모집 인원만큼 칸을 그리고 찬 자리만 칠한다. 내가 같이 치면 첫 칸은 내 자리 색.
+function Slots({ m, seats }: { m: Match; seats: number }) {
+  const total = Math.max(m.capacity, seats)
+  return (
+    <div className="slots" role="img" aria-label={`${m.capacity}자리 중 ${seats}자리 참`}>
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={i >= seats ? '' : i === 0 && m.hostPlays ? 'host' : i >= m.capacity ? 'over' : 'on'} />
+      ))}
+    </div>
   )
 }
 
@@ -283,6 +304,7 @@ function Form({ db, setDb, editing, done }: {
   })
   const [searching, setSearching] = useState(false)
   const [addrErr, setAddrErr] = useState('')
+  const [rentErr, setRentErr] = useState(false)
   const set = <K extends keyof MatchDraft>(k: K, v: MatchDraft[K]) => setF((x) => ({ ...x, [k]: v }))
   const setCourt = (name: string) => {
     // 저장된 코트장을 고르면 그 코트장 주소로 바꾼다.
@@ -312,11 +334,14 @@ function Form({ db, setDb, editing, done }: {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!f.address) { setAddrErr('코트장 주소를 검색해서 넣어 주세요.'); return }
-    const base = { ...f, court: f.court.trim(), fee, capacity: +f.capacity, rent: +f.rent, extra: +f.extra }
+    if (!f.free && !(+f.rent > 0)) { setRentErr(true); document.querySelector('.rent')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
+    const rent = f.free ? 0 : +f.rent
+    const base = { ...f, court: f.court.trim(), fee: f.feeAuto ? autoFee({ ...f, rent }) : fee, capacity: +f.capacity, rent, extra: +f.extra }
     const court: Court = { name: base.court, address: f.address }
     const courts = (list: Court[]) => [...list.filter((c) => c.name !== court.name), court]
     if (editing) {
-      const m: Match = { ...editing, ...base }
+      // 참가비가 바뀌면 아직 입금 확인 안 된 게스트의 참가비도 새 금액으로 맞춘다
+      const m: Match = { ...editing, ...base, participants: editing.participants.map((p) => (isPaid(p) ? p : { ...p, fee: base.fee })) }
       setDb((d) => ({ ...d, courts: courts(d.courts), matches: d.matches.map((x) => (x.id === m.id ? m : x)) }))
       return done(m.id)
     }
@@ -370,17 +395,42 @@ function Form({ db, setDb, editing, done }: {
         <label>코트 번호<input placeholder="3, 4" value={f.courtNo} onChange={(e) => set('courtNo', e.target.value)} /></label>
         <label>실내/실외<select value={f.indoor} onChange={(e) => set('indoor', e.target.value as Indoor)}><option value="">선택 안 함</option><option>실내</option><option>실외</option></select></label>
       </div>
-      <div className="two">
-        <label>경기 종류<select value={f.type} onChange={(e) => set('type', e.target.value as MatchType)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
-        <label>모집 인원(호스트 포함)<input type="number" min="1" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} /></label>
+      <div className="two typerow">
+        <div className="field">
+          <span className="flabel">경기 종류</span>
+          <div className="seg types" role="radiogroup" aria-label="경기 종류">
+            {TYPE_CHIPS.map(([t, short]) => (
+              <button type="button" key={t} role="radio" aria-checked={f.type === t} aria-label={t} title={t}
+                className={f.type === t ? 'on' : ''} onClick={() => set('type', t)}>{short}</button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span className="flabel">모집 인원 <small>나 포함</small></span>
+          <div className="stepper">
+            <button type="button" aria-label="한 명 줄이기" disabled={+f.capacity <= 1}
+              onClick={() => set('capacity', Math.max(1, (+f.capacity || 1) - 1))}>−</button>
+            <span className="num" aria-live="polite" aria-label={`모집 인원 ${f.capacity}명`}>{f.capacity}</span>
+            <button type="button" aria-label="한 명 늘리기" onClick={() => set('capacity', (+f.capacity || 0) + 1)}>+</button>
+          </div>
+        </div>
       </div>
-      <label className="check"><input type="checkbox" checked={f.hostPlays} onChange={(e) => set('hostPlays', e.target.checked)} />호스트도 경기에 참여해요</label>
-      <Money label="코트 대관료" value={f.rent} onChange={(v) => set('rent', v)} />
-      <Money label="기타 비용(공값·조명)" value={f.extra} onChange={(v) => set('extra', v)} />
+      <label className="check"><input type="checkbox" checked={f.hostPlays} onChange={(e) => set('hostPlays', e.target.checked)} />나도 같이 쳐요</label>
+      <div className="rent">
+        <Money label={<>코트 대관료 {!f.free && <small>필수</small>}</>} value={f.free ? 0 : f.rent} disabled={!!f.free}
+          onChange={(v) => { set('rent', v); setRentErr(false) }}
+          extra={
+            <label className="check free">
+              <input type="checkbox" checked={!!f.free}
+                onChange={(e) => { const free = e.target.checked; setF((x) => ({ ...x, free, rent: free ? 0 : x.rent })); setRentErr(false) }} />무료
+            </label>
+          } />
+        {rentErr && <p className="note">코트 대관료를 입력해 주세요. 무료라면 오른쪽의 '무료'를 체크해 주세요.</p>}
+      </div>
+      <Money compact label="기타 비용(공값·조명)" value={f.extra} onChange={(v) => set('extra', v)} />
       <Money label={<>게스트 참가비 {f.feeAuto && <small>자동 계산 · 1인 {won(autoFee(f))}</small>}</>}
         value={f.feeAuto ? autoFee(f) : f.fee} disabled={f.feeAuto} onChange={(v) => set('fee', v)} />
       <label className="check"><input type="checkbox" checked={f.feeAuto} onChange={(e) => set('feeAuto', e.target.checked)} />N빵으로 자동 계산</label>
-      <label>모집 경로<input placeholder="카톡, 밴드, 지인" value={f.source} onChange={(e) => set('source', e.target.value)} /></label>
       <label>메모<textarea rows={2} value={f.memo} onChange={(e) => set('memo', e.target.value)} /></label>
       <button className="cta" type="submit">{editing ? '수정 저장' : '경기 등록'}</button>
     </form>
@@ -390,20 +440,42 @@ function Form({ db, setDb, editing, done }: {
 const STEPS: [number, string][] = [[10000, '+1만'], [5000, '+5천'], [1000, '+1천']]
 
 // 금액 입력: 직접 입력도 되고, +1만/+5천/+1천 버튼으로 쌓아 올릴 수도 있다.
-function Money({ label, value, onChange, disabled }: {
-  label: ReactNode; value: number | string; onChange: (v: number | string) => void; disabled?: boolean
+// compact: 입력칸과 +1천 버튼을 한 줄에 (공값처럼 천 원 단위로 적은 금액용)
+// extra: 버튼 줄 오른쪽 끝에 붙일 것 (대관료의 '무료' 체크)
+function Money({ label, value, onChange, disabled, compact, extra }: {
+  label: ReactNode; value: number | string; onChange: (v: number | string) => void
+  disabled?: boolean; compact?: boolean; extra?: ReactNode
 }) {
   const n = +value || 0
+  // 숫자 칸 대신 텍스트 칸: 쉼표를 붙여 보여주고, 입력에서는 숫자만 골라낸다.
+  const input = (
+    <span className="wonin">
+      <input type="text" inputMode="numeric" autoComplete="off" disabled={disabled}
+        value={value === '' ? '' : n.toLocaleString('ko-KR')}
+        onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); onChange(d === '' ? '' : +d) }} />
+      <i>원</i>
+    </span>
+  )
+  const reset = <button type="button" className="reset" onClick={() => onChange(0)} disabled={n === 0}>초기화</button>
+  if (compact) {
+    return (
+      <label className="money"><span>{label}</span>
+        <div className="chips inline">
+          {input}
+          <button type="button" onClick={() => onChange(n + 1000)}>+1천</button>
+          {reset}
+        </div>
+      </label>
+    )
+  }
   return (
     <div className="money">
-      <label>{label}
-        <input type="number" inputMode="numeric" min="0" step="1000" disabled={disabled} value={value}
-          onChange={(e) => onChange(e.target.value)} />
-      </label>
-      {!disabled && (
+      <label><span>{label}</span>{input}</label>
+      {(!disabled || extra) && (
         <div className="chips">
-          {STEPS.map(([d, t]) => <button type="button" key={d} onClick={() => onChange(n + d)}>{t}</button>)}
-          <button type="button" className="reset" onClick={() => onChange(0)} disabled={n === 0}>초기화</button>
+          {!disabled && STEPS.map(([d, t]) => <button type="button" key={d} onClick={() => onChange(n + d)}>{t}</button>)}
+          {!disabled && reset}
+          {extra && <span className="chips-end">{extra}</span>}
         </div>
       )}
     </div>
@@ -449,8 +521,40 @@ function Detail({ m, db, setDb, patch, back, edit }: {
         <Stat label="실제 입금" v={won(s.paid)} />
         <Stat label="미수금" v={won(s.unpaid)} warn={s.unpaid > 0} />
       </div>
-      {m.hostPlays && <p className="sub">호스트 본인 부담 {won(s.hostShare)} (미수금에 포함 안 됨)</p>}
+      {m.hostPlays && <p className="sub">내 몫 {won(s.hostShare)} · 받을 돈에서는 빠져요</p>}
       <p className="sub">{s.full ? '코트 만석!' : `아직 비어 있는 자리 ${s.needed}`}</p>
+      <h3>게스트 {m.participants.length > 0 && <small>{m.participants.length}명 · 미입금 {s.unpaidGuests.length}명</small>}</h3>
+      {m.participants.length === 0 && (
+        <p className="empty small">아직 게스트가 없어요.<br />아래에 이름을 추가하면 여기서 입금 확인을 할 수 있어요.</p>
+      )}
+      {m.participants.map((p) => {
+        const paid = isPaid(p)
+        return (
+          <div className="person" key={p.id}>
+            <div className="row">
+              <b>{p.name}</b>
+              {p.fee === 0 ? <span className="chip">참가비 없음</span> : <button className={`paybtn ${paid ? 'on' : ''}`} aria-pressed={paid}
+                onClick={() => upd(p.id, paid ? { paid: 0, paidAt: undefined } : { paid: p.fee, paidAt: new Date().toISOString() })}>
+                <span className="box" aria-hidden="true" />{paid ? '입금 완료' : '입금 확인'}
+              </button>}
+            </div>
+            <div className="row sub">
+              <span>참가비 {won(p.fee)}{p.paid > 0 && !paid && ` · 입금 ${won(p.paid)}`}</span>
+              <select value={p.status} aria-label={`${p.name} 참석 상태`} onChange={(e) => upd(p.id, { status: e.target.value as ParticipantStatus })}>{P_STATUS.map((x) => <option key={x}>{x}</option>)}</select>
+            </div>
+            <div className="acts">
+              {!paid && p.fee > 0 && <button onClick={() => copy(dunText(m, p, db.account), p.id)}>{copied === p.id ? '복사됨' : '입금 안내 복사'}</button>}
+              <button className="danger" onClick={() => patch((x) => ({ ...x, participants: x.participants.filter((y) => y.id !== p.id) }))}>제거</button>
+            </div>
+          </div>
+        )
+      })}
+      <form className="add" onSubmit={add}>
+        <input list="gl" placeholder="게스트 이름 검색 또는 새로 추가" value={name} onChange={(e) => setName(e.target.value)} />
+        <datalist id="gl">{db.guests.map((g) => <option key={g.id} value={g.name} />)}</datalist>
+        <button className="cta" type="submit">추가</button>
+      </form>
+      <h3>경기 관리</h3>
       <div className="acts">
         <button onClick={() => copy(recruitText(m, s), 'r')}>{copied === 'r' ? '복사됨' : '모집글 복사'}</button>
         <button onClick={edit}>수정</button>
@@ -464,26 +568,6 @@ function Detail({ m, db, setDb, patch, back, edit }: {
         <button onClick={() => downloadIcs([m], `코트부자-${m.date}`)}>캘린더에 저장</button>
         <a className="btn" href={googleCalUrl(m)} target="_blank" rel="noreferrer">구글 캘린더</a>
       </div>
-      <h3>게스트</h3>
-      {m.participants.map((p) => (
-        <div className="person" key={p.id}>
-          <div className="row"><b>{p.name}</b><span className={`chip ${payState(p) === '입금 완료' ? 'ok' : 'bad'}`}>{payState(p)}</span></div>
-          <div className="row sub">
-            <span>{won(p.fee)} · 입금 {won(p.paid)}</span>
-            <select value={p.status} onChange={(e) => upd(p.id, { status: e.target.value as ParticipantStatus })}>{P_STATUS.map((x) => <option key={x}>{x}</option>)}</select>
-          </div>
-          <div className="acts">
-            <button onClick={() => upd(p.id, { paid: p.paid >= p.fee ? 0 : p.fee })}>{p.paid >= p.fee ? '입금 취소' : '입금 확인'}</button>
-            {p.paid < p.fee && <button onClick={() => copy(dunText(m, p, db.account), p.id)}>{copied === p.id ? '복사됨' : '입금 안내'}</button>}
-            <button className="danger" onClick={() => patch((x) => ({ ...x, participants: x.participants.filter((y) => y.id !== p.id) }))}>제거</button>
-          </div>
-        </div>
-      ))}
-      <form className="add" onSubmit={add}>
-        <input list="gl" placeholder="게스트 이름 검색 또는 새로 추가" value={name} onChange={(e) => setName(e.target.value)} />
-        <datalist id="gl">{db.guests.map((g) => <option key={g.id} value={g.name} />)}</datalist>
-        <button className="cta" type="submit">추가</button>
-      </form>
     </div>
   )
 }
@@ -497,7 +581,7 @@ function Guests({ db, setDb }: { db: DB; setDb: SetDb }) {
       if (p.status === '확정') played++
       if (p.status === '취소') cancel++
       if (p.status === '노쇼') noshow++
-      if (p.status !== '취소' && m.status !== '취소') unpaid += Math.max(0, p.fee - p.paid)
+      if (p.status !== '취소' && m.status !== '취소') unpaid += isPaid(p) ? 0 : Math.max(0, p.fee - p.paid)
     }))
     return { played, unpaid, cancel, noshow }
   }
@@ -530,7 +614,7 @@ function Guests({ db, setDb }: { db: DB; setDb: SetDb }) {
               <input placeholder="소속 모임" value={g.group} onChange={(e) => upd(g.id, { group: e.target.value })} />
             </div>
             <input placeholder="구력/실력" value={g.level} onChange={(e) => upd(g.id, { level: e.target.value })} />
-            <input placeholder="개인 메모 (호스트만 보여요)" value={g.note} onChange={(e) => upd(g.id, { note: e.target.value })} />
+            <input placeholder="메모 (예: 포핸드 좋음, 늦게 옴)" value={g.note} onChange={(e) => upd(g.id, { note: e.target.value })} />
           </div>
         )
       })}

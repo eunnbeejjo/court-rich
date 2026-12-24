@@ -10,6 +10,7 @@ export interface Participant {
   name: string
   fee: number
   paid: number
+  paidAt?: string // 내가 입금 확인을 누른 시각 (참가비 0원이어도 확인 여부를 구분)
   status: ParticipantStatus
 }
 
@@ -23,13 +24,13 @@ export interface Match {
   courtNo: string
   indoor: Indoor
   type: MatchType
-  capacity: number // 호스트 포함
+  capacity: number // 나(호스트) 포함
   hostPlays: boolean
+  free?: boolean // 무료 코트 (대관료 없음)
   rent: number
   extra: number
   fee: number
   feeAuto: boolean
-  source: string
   memo: string
   status: MatchStatus
   participants: Participant[]
