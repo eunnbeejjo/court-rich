@@ -111,6 +111,13 @@ export function MatchDetail({
           </a>
         </p>
       )}
+      {/* 일정 메모: 입력한 줄바꿈 그대로 */}
+      {m.memo?.trim() && (
+        <p className="mx-2 mt-8 mb-4 bg-white px-10 py-8 text-12 whitespace-pre-line shadow-edge-soft">
+          <small className="mr-6 font-pixel text-11 text-mute">메모</small>
+          {m.memo.trim()}
+        </p>
+      )}
       <Stats className="my-12">
         <Stat label="총 비용" v={won(totalCost(m))} />
         <Stat label="받을 금액" v={won(s.receivable)} />
