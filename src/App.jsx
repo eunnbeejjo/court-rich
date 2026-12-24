@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, ID_RE } from './store'
 import {
   won, fmtDate, hours, TYPES, uid, isUpcoming, startsAt, totalCost, autoFee,
-  summarize, payState, recruitText, dunText,
+  summarize, payState, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
 } from './utils'
 
 const TABS = [['home', '홈'], ['schedule', '일정'], ['new', '등록'], ['guests', '게스트'], ['settle', '정산']]
@@ -178,6 +178,9 @@ function Schedule({ matches, onOpen }) {
         <button className={show === 'past' ? 'on' : ''} onClick={() => setShow('past')}>지난 경기</button>
       </div>
       {list.length === 0 && <p className="empty">표시할 경기가 없어요.</p>}
+      {show === 'upcoming' && list.length > 0 && (
+        <div className="acts"><button onClick={() => downloadIcs(list, '코트부자-예정경기')}>예정 경기 {list.length}개 캘린더에 저장</button></div>
+      )}
       {list.map((m) => <Card key={m.id} m={m} s={summarize(m)} onOpen={onOpen} />)}
     </>
   )
@@ -265,6 +268,13 @@ function Detail({ m, db, setDb, patch, back, edit }) {
         <button onClick={edit}>수정</button>
         <button onClick={() => patch((x) => ({ ...x, status: x.status === '취소' ? '예정' : '취소' }))}>{m.status === '취소' ? '취소 해제' : '경기 취소'}</button>
         <button className="danger" onClick={del}>삭제</button>
+      </div>
+      <label className="cal">캘린더 저장 이름
+        <input placeholder={defaultCalTitle(m)} value={m.calTitle || ''} onChange={(e) => patch((x) => ({ ...x, calTitle: e.target.value }))} />
+      </label>
+      <div className="acts">
+        <button onClick={() => downloadIcs([m], `코트부자-${m.date}`)}>캘린더에 저장</button>
+        <a className="btn" href={googleCalUrl(m)} target="_blank" rel="noreferrer">구글 캘린더</a>
       </div>
       <h3>게스트</h3>
       {m.participants.map((p) => (

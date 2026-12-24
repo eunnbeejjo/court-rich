@@ -31,7 +31,8 @@ main{padding:16px 16px 0}
 .bar{height:8px;background:var(--line);border-radius:4px;margin:10px 0 8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--green)}
 .seg{display:flex;gap:6px;margin-bottom:12px}
-.seg button,.acts button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px}
+.acts .btn{color:inherit;text-decoration:none}
+.seg button,.acts button,.acts .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px}
 .seg .on{background:var(--green);color:var(--lime);border-color:var(--green)}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .acts .danger{color:var(--clay)}
@@ -50,6 +51,7 @@ label.check input{width:auto}
 .link{background:none;border:0;color:var(--green);font-weight:700;padding:0}
 .star{background:none;border:0;font-size:22px;color:var(--green)}
 .acct{margin-bottom:6px}
+.cal{margin-top:12px}
 h3{margin:18px 0 8px}
 .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-template-columns:repeat(5,1fr);background:var(--green);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .tabs button{background:none;border:0;color:#b9d3c4;padding:10px 0;border-radius:10px;font-weight:600}

@@ -40,6 +40,56 @@ export function summarize(m) {
 export const payState = (p) =>
   p.paid <= 0 ? '미입금' : p.paid < p.fee ? '부분 입금' : '입금 완료'
 
+// ── 캘린더 내보내기 ──
+const range = (m) => {
+  const s = startsAt(m)
+  const e = new Date(`${m.date}T${m.end || m.start || '00:00'}`)
+  if (e <= s) e.setDate(e.getDate() + 1) // 자정을 넘기는 경기
+  return [s, e]
+}
+const utc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+// 기본 이름: 코트장 + 시작 시각 (예: 양벌돔20시, 양벌돔20시30분). m.calTitle이 있으면 그걸 쓴다.
+export const defaultCalTitle = (m) => {
+  const [h, min] = (m.start || '00:00').split(':').map(Number)
+  return `${m.court}${h}시${min ? `${min}분` : ''}`
+}
+export const calTitle = (m) => m.calTitle?.trim() || defaultCalTitle(m)
+const calPlace = (m) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}`
+const calNote = (m) => {
+  const going = m.participants.filter((p) => p.status !== '취소').map((p) => p.name)
+  return [`참가비 ${won(m.fee)} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
+    .filter(Boolean).join('\n')
+}
+const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1')
+
+export function icsText(list) {
+  const now = utc(new Date())
+  const events = list.map((m) => {
+    const [s, e] = range(m)
+    return [
+      'BEGIN:VEVENT', `UID:${m.id}@court-rich`, `DTSTAMP:${now}`, `DTSTART:${utc(s)}`, `DTEND:${utc(e)}`,
+      `SUMMARY:${esc(calTitle(m))}`, `LOCATION:${esc(calPlace(m))}`, `DESCRIPTION:${esc(calNote(m))}`,
+      m.status === '취소' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:테니스 경기', 'TRIGGER:-PT1H', 'END:VALARM',
+      'END:VEVENT',
+    ].join('\r\n')
+  })
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//court-rich//KO', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].join('\r\n')
+}
+
+export function downloadIcs(list, name) {
+  const url = URL.createObjectURL(new Blob([icsText(list)], { type: 'text/calendar;charset=utf-8' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.ics` })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function googleCalUrl(m) {
+  const [s, e] = range(m)
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: calTitle(m), dates: `${utc(s)}/${utc(e)}`, location: calPlace(m), details: calNote(m) })
+  return `https://calendar.google.com/calendar/render?${q}`
+}
+
 export const recruitText = (m, s) =>
   `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${m.court}${m.courtNo ? ` ${m.courtNo}번 코트` : ''}${m.indoor ? ` (${m.indoor})` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${won(m.fee)}\n\n참여하실 분은 댓글/연락 주세요!`
 export const dunText = (m, p, account) =>
