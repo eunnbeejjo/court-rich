@@ -1,6 +1,6 @@
 export type MatchType = '단식' | '남복' | '여복' | '혼복' | '잡복'
 export type MatchStatus = '예정' | '취소'
-export type ParticipantStatus = '대기' | '확정' | '취소' | '노쇼'
+export type ParticipantStatus = '대기' | '확정'
 export type Indoor = '' | '실내' | '실외'
 export type Gender = '' | '남' | '여'
 
@@ -54,13 +54,17 @@ export interface Guest {
 }
 
 export interface Court {
-  name: string
+  name: string // 앱에서 쓰는 이름. 공용 목록에선 정식 이름
   address: string
+  tag?: string // 공용 목록의 짧은 이름 (예: 수내). 있으면 이걸로 보여주고 경기에 넣는다
+  shared?: boolean // 공용 목록에서 온 코트장
 }
 
 export interface DB {
   matches: Match[]
   guests: Guest[]
   courts: Court[]
+  hiddenCourts?: string[] // 내 목록에서 숨긴 공용 코트장 (태그)
+  courtOrder?: string[] // 코트장 관리에서 정한 순서 (태그)
   account: string
 }

@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useStore, ID_RE, type Auth, type SetDb } from './store'
 import {
   won, fmtDate, hours, addHours, uid, isUpcoming, startsAt, totalCost, autoFee,
-  summarize, isPaid, recruitText, dunText, downloadIcs, googleCalUrl, defaultCalTitle,
+  summarize, isPaid, recruitText, unpaidOf, groupDunText, downloadIcs, googleCalUrl, defaultCalTitle,
   type Summary,
 } from './utils'
 import { Px, type PixelName } from './Pixel'
+import logoUrl from './assets/brand/web/logo.png'
+import mascotRich from './assets/brand/web/mascot-rich.png'
+import mascotPoor from './assets/brand/web/mascot-poor.png'
 import { PostcodeModal, kakaoMapUrl, naverMapUrl } from './Postcode'
+import { CourtManager } from './Courts'
 import type {
   Court, DB, Gender, Guest, Indoor, Match, MatchDraft, MatchType, Participant, ParticipantStatus,
 } from './types'
@@ -16,7 +20,7 @@ type OnOpen = (id: string) => void
 type Patch = (fn: (m: Match) => Match) => void
 
 const TABS: [Tab, string, PixelName][] = [['home', '홈', 'home'], ['schedule', '일정', 'calendar'], ['new', '등록', 'plus'], ['guests', '게스트', 'people'], ['settle', '정산', 'coin']]
-const P_STATUS: ParticipantStatus[] = ['대기', '확정', '취소', '노쇼']
+const P_STATUS: ParticipantStatus[] = ['대기', '확정']
 const DURATIONS = [1, 2, 3, 4]
 // 등록 화면 경기 종류 칩: 자주 쓰는 순서, 한 글자 표시 (저장 값은 '혼복' 등 그대로)
 const TYPE_CHIPS: [MatchType, string][] = [['혼복', '혼'], ['여복', '여'], ['남복', '남'], ['단식', '단'], ['잡복', '잡']]
@@ -45,12 +49,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top"><Brand />
-        {auth.cloud && (
-          <span className="sync">
-            {auth.name} · {auth.error ? <em className="bad">저장 실패</em> : auth.saving ? '저장 중…' : '저장됨'}
-            <button className="link" onClick={auth.signOut}>로그아웃</button>
-          </span>
-        )}
+        {auth.cloud && <Account auth={auth} />}
       </header>
       {auth.error && <p className="note">서버에 저장하지 못했어요: {auth.error}</p>}
       <main>
@@ -59,11 +58,12 @@ export default function App() {
             back={back}
             edit={() => nav({ tab: 'new', openId: null, editId: open.id })} />
         ) : tab === 'home' ? (
-          <Home matches={matches} upcoming={upcoming} onOpen={setOpenId} onNew={() => go('new')} />
+          <Home matches={matches} upcoming={upcoming} onOpen={setOpenId} onNew={() => go('new')} onSettle={() => go('settle')} />
         ) : tab === 'schedule' ? (
           <Schedule matches={matches} onOpen={setOpenId} />
         ) : tab === 'new' ? (
           <Form key={editing?.id || 'new'} db={db} setDb={setDb} editing={editing}
+            shared={auth.sharedCourts} addShared={auth.addSharedCourt}
             done={(id) => nav({ tab: 'schedule', openId: id, editId: null }, true)} />
         ) : tab === 'guests' ? (
           <Guests db={db} setDb={setDb} />
@@ -72,17 +72,56 @@ export default function App() {
             setAccount={(account) => setDb((d) => ({ ...d, account }))} />
         )}
       </main>
+      <ToTop />
       <nav className="tabs">
         {TABS.map(([k, l, icon]) => (
-          <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => go(k)}><Px name={icon} size={16} />{l}</button>
+          <button key={k} className={tab === k && !open ? 'on' : ''} onClick={() => go(k)}><Px name={icon} size={18} />{l}</button>
         ))}
       </nav>
     </div>
   )
 }
 
+// 헤더 오른쪽 내 계정 버튼: 누르면 아이디 · 자동 저장 상태 · 로그아웃
+// 평소엔 아이디만, 저장 중이거나 실패했을 때만 상태를 옆에 띄운다
+function Account({ auth }: { auth: Auth }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [open])
+  const state = auth.error ? '저장 실패' : auth.saving ? '저장 중…' : ''
+  return (
+    <div className="account" onClick={(e) => e.stopPropagation()}>
+      <button type="button" className={`me ${auth.error ? 'err' : ''}`} aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        <Px name="people" size={9} />{auth.name}{state && <em>{state}</em>}
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <p><small>로그인 아이디</small><b>{auth.name}</b></p>
+          <p className={auth.error ? 'bad' : ''}>
+            {auth.error ? '서버에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.'
+              : auth.saving ? '저장하는 중이에요…'
+              : '바꾼 내용은 자동으로 저장돼요. 다른 기기에서 로그인해도 그대로 보여요.'}
+          </p>
+          <button type="button" className="link" onClick={auth.signOut}>로그아웃</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 항상 떠 있는 맨 위로 버튼
+const ToTop = () => (
+  <button className="totop" aria-label="맨 위로" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+    <Px name="up" size={18} />
+  </button>
+)
+
 const Brand = () => (
-  <span className="brand"><Px name="ball" size={20} /><b>코트부자</b><span>코트는 부자, 관리는 스마트하게</span></span>
+  <span className="brand"><img className="logo" src={logoUrl} alt="코트부자" /><span>코트는 부자, 관리는 스마트하게</span></span>
 )
 
 // ── 화면 이동을 브라우저 기록에 남겨서 스와이프·뒤로가기 버튼으로 돌아갈 수 있게 한다 ──
@@ -206,8 +245,8 @@ function Gate({ auth }: { auth: Auth }) {
   )
 }
 
-function Home({ matches, upcoming, onOpen, onNew }: {
-  matches: Match[]; upcoming: Match[]; onOpen: OnOpen; onNew: () => void
+function Home({ matches, upcoming, onOpen, onNew, onSettle }: {
+  matches: Match[]; upcoming: Match[]; onOpen: OnOpen; onNew: () => void; onSettle: () => void
 }) {
   const [all, setAll] = useState(false)
   const sums = upcoming.map((m): [Match, Summary] => [m, summarize(m)])
@@ -216,23 +255,22 @@ function Home({ matches, upcoming, onOpen, onNew }: {
   const unpaid = matches.reduce((a, m) => a + (m.status === '취소' ? 0 : summarize(m).unpaid), 0)
   const n = upcoming.length
   const [title, sub] =
-    n === 0 ? ['이런… 지금은 코트거지네요!', '가진 코트가 하나도 없어요. 코트 재산을 늘려볼까요?']
+    n === 0 ? ['이런… 코트거지네요!', '코트 재산을 늘려볼까요?']
     : n === 1 ? ['드디어 첫 코트 재산이 생겼어요!', '']
     : ['오늘도 코트가 넘치네요, 코트부자님!', '']
   return (
     <>
       <section className="hero">
-        <span className="hero-art" aria-hidden="true">
-          <Px name="ball" size={30} /><Px name="ball" size={18} className="b2" />
-        </span>
+        {/* 마스코트: 예정 코트가 있으면 코트부자, 없으면 코트거지 */}
+        <img className="mascot" src={n === 0 ? mascotPoor : mascotRich} alt="" aria-hidden="true" />
         <h1>{title}</h1>{sub && <p>{sub}</p>}
         <button className="cta" onClick={onNew}>+ 코트 재산 늘리기</button>
       </section>
       <div className="stats">
         <Stat label="내가 가진 코트" v={`${n}`} />
         <Stat label="아직 비어 있는 자리" v={`${needed}`} />
-        <Stat label="미입금 게스트" v={`${unpaidPeople}명`} warn={unpaidPeople > 0} />
-        <Stat label="돌려받을 내 돈" v={won(unpaid)} warn={unpaid > 0} />
+        <Stat label="미입금 게스트" v={`${unpaidPeople}명`} warn={unpaidPeople > 0} onClick={onSettle} />
+        <Stat label="돌려받을 내 돈" v={won(unpaid)} warn={unpaid > 0} onClick={onSettle} />
       </div>
       {unpaid > 0 && <p className="note">코트는 부자인데 아직 돈이 안 들어왔어요.</p>}
       {unpaid === 0 && matches.some((m) => summarize(m).settled) && <p className="note ok">드디어 코트도 통장도 평화롭네요!</p>}
@@ -247,8 +285,11 @@ function Home({ matches, upcoming, onOpen, onNew }: {
   )
 }
 
-const Stat = ({ label, v, warn }: { label: string; v: string; warn?: boolean }) =>
-  <div className={`stat ${warn ? 'warn' : ''}`}><em>{v}</em><span>{label}</span></div>
+const Stat = ({ label, v, warn, note, onClick }: { label: string; v: string; warn?: boolean; note?: string; onClick?: () => void }) => {
+  const body = <><span className={note ? 'split' : undefined}>{label}{note && <small className="who">{note}</small>}</span><em>{v}</em></>
+  const cls = `stat ${warn ? 'warn' : ''}`
+  return onClick ? <button className={`${cls} go`} onClick={onClick}>{body}</button> : <div className={cls}>{body}</div>
+}
 
 function Card({ m, s, onOpen }: { m: Match; s: Summary; onOpen: OnOpen }) {
   return (
@@ -294,10 +335,33 @@ function Schedule({ matches, onOpen }: { matches: Match[]; onOpen: OnOpen }) {
   )
 }
 
-function Form({ db, setDb, editing, done }: {
+function Form({ db, setDb, editing, done, shared, addShared }: {
   db: DB; setDb: SetDb; editing: Match | null; done: (id: string) => void
+  shared: Court[]; addShared: (c: Court) => void
 }) {
-  const savedAddr = (name: string) => db.courts.find((c) => c.name === name.trim())?.address || ''
+  // 코트장 목록: 공용 목록 먼저, 그다음 내가 예전에 등록한 것(공용에 없는 것만, 최근 순)
+  const key = (c: Court) => c.tag || c.name
+  const inShared = (n: string) => shared.find((c) => key(c) === n || c.name === n)
+  const allCourts = [...shared, ...[...db.courts].reverse().filter((c) => !inShared(c.name))]
+  // 우리 동네가 아닌 공용 코트장은 내 목록에서만 숨길 수 있다 (다른 사람에겐 그대로)
+  const hidden = db.hiddenCourts || []
+  const isHidden = (c: Court) => !!c.shared && hidden.includes(key(c))
+  const order = db.courtOrder || []
+  const rank = (c: Court) => { const i = order.indexOf(key(c)); return i < 0 ? order.length + allCourts.indexOf(c) : i }
+  const visibleCourts = allCourts.filter((c) => !isHidden(c)).sort((a, b) => rank(a) - rank(b))
+  const hiddenCourts = allCourts.filter(isHidden)
+  const [managing, setManaging] = useState(false)
+  const moveCourt = (i: number, dir: -1 | 1) => {
+    const keys = visibleCourts.map(key)
+    const j = i + dir
+    if (j < 0 || j >= keys.length) return
+    ;[keys[i], keys[j]] = [keys[j], keys[i]]
+    setDb((d) => ({ ...d, courtOrder: keys }))
+  }
+  const hideCourt = (c: Court) => setDb((d) => ({ ...d, hiddenCourts: [...(d.hiddenCourts || []).filter((t) => t !== key(c)), key(c)] }))
+  const unhideCourt = (c: Court) => setDb((d) => ({ ...d, hiddenCourts: (d.hiddenCourts || []).filter((t) => t !== key(c)) }))
+  const findCourt = (n: string) => { const t = n.trim(); return allCourts.find((c) => key(c) === t || c.name === t) }
+  const savedAddr = (name: string) => findCourt(name)?.address || ''
   const [f, setF] = useState<MatchDraft>(() => {
     const d = editing || blank()
     return { ...d, address: d.address || savedAddr(d.court) }
@@ -309,7 +373,7 @@ function Form({ db, setDb, editing, done }: {
   const setCourt = (name: string) => {
     // 저장된 코트장을 고르면 그 코트장 주소로 바꾼다.
     // 새 이름을 입력하면, 직전 코트장에서 따라온 주소는 비우고 직접 검색한 주소는 그대로 둔다.
-    const find = (n: string) => db.courts.find((c) => c.name === n.trim())
+    const find = findCourt
     setF((x) => {
       const saved = find(name)
       const prev = find(x.court)
@@ -320,11 +384,19 @@ function Form({ db, setDb, editing, done }: {
   // 등록된 코트장: 최근 등록 순, 입력 중이면 띄어쓰기·대소문자 무시하고 걸러서 보여준다.
   const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
   const q = norm(f.court)
-  const known = db.courts.some((c) => c.name === f.court.trim())
-  const shownCourts = [...db.courts].reverse().filter((c) => known || !q || norm(c.name).includes(q))
-  const removeCourt = (name: string) => {
-    if (confirm(`'${name}'을(를) 코트장 목록에서 지울까요? (등록된 경기는 그대로예요)`))
-      setDb((d) => ({ ...d, courts: d.courts.filter((c) => c.name !== name) }))
+  const known = !!findCourt(f.court)
+  const shownCourts = visibleCourts.filter((c) => known || !q || norm(key(c)).includes(q) || norm(c.name).includes(q))
+  const removeCourt = (c: Court) => {
+    if (c.shared) return hideCourt(c) // 공용은 내 목록에서만 숨김 (언제든 되돌릴 수 있음)
+    if (confirm(`'${c.name}'을(를) 코트장 목록에서 지울까요? (등록된 경기는 그대로예요)`))
+      setDb((d) => ({ ...d, courts: d.courts.filter((x) => x.name !== c.name) }))
+  }
+  const addCourt = (c: Court) => {
+    const found = findCourt(c.name)
+    if (found && !isHidden(found)) return '이미 목록에 있는 코트장이에요.'
+    if (found) { unhideCourt(found); return }
+    setDb((d) => ({ ...d, courts: [...d.courts.filter((x) => x.name !== c.name), c], courtOrder: [...visibleCourts.map(key), c.name] }))
+    addShared(c) // 다른 호스트도 쓸 수 있게 공용 목록에도 올린다 (로그인 모드)
   }
   const dur = hours(f.start, f.end)
   // 시작 시각을 바꾸면 이용 시간을 유지하도록 종료 시각도 함께 옮긴다.
@@ -336,9 +408,12 @@ function Form({ db, setDb, editing, done }: {
     if (!f.address) { setAddrErr('코트장 주소를 검색해서 넣어 주세요.'); return }
     if (!f.free && !(+f.rent > 0)) { setRentErr(true); document.querySelector('.rent')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
     const rent = f.free ? 0 : +f.rent
-    const base = { ...f, court: f.court.trim(), fee: f.feeAuto ? autoFee({ ...f, rent }) : fee, capacity: +f.capacity, rent, extra: +f.extra }
+    // 정식 이름으로 입력해도 경기에는 짧은 이름(태그)으로 저장한다
+    const picked = findCourt(f.court)
+    const base = { ...f, court: picked ? key(picked) : f.court.trim(), fee: f.feeAuto ? autoFee({ ...f, rent }) : fee, capacity: +f.capacity, rent, extra: +f.extra }
     const court: Court = { name: base.court, address: f.address }
     const courts = (list: Court[]) => [...list.filter((c) => c.name !== court.name), court]
+    if (!inShared(court.name)) addShared(court) // 새 코트장은 공용 목록에도 올린다 (로그인 모드)
     if (editing) {
       // 참가비가 바뀌면 아직 입금 확인 안 된 게스트의 참가비도 새 금액으로 맞춘다
       const m: Match = { ...editing, ...base, participants: editing.participants.map((p) => (isPaid(p) ? p : { ...p, fee: base.fee })) }
@@ -365,14 +440,16 @@ function Form({ db, setDb, editing, done }: {
       </div>
       <small className="hint">이용 시간 {dur}시간 · 시작 시각을 바꾸면 이용 시간은 그대로 유지돼요</small>
       <label>코트장 이름<input required placeholder="양벌돔" value={f.court} onChange={(e) => setCourt(e.target.value)} /></label>
-      {db.courts.length > 0 && (
+      {(
         <div className="courts">
-          <small className="hint">{shownCourts.length ? '등록된 코트장 · 누르면 주소까지 채워져요' : '새 코트장으로 등록돼요'}</small>
+          <div className="courts-head">
+            <small className="hint">{shownCourts.length ? '등록된 코트장 · 누르면 주소까지 채워져요' : '새 코트장으로 등록돼요'}</small>
+            <button type="button" className="link manage" onClick={() => setManaging(true)}>코트장 관리</button>
+          </div>
           <div className="chips">
             {shownCourts.map((c) => (
-              <span key={c.name} className={`chipbtn ${c.name === f.court.trim() ? 'on' : ''}`}>
-                <button type="button" onClick={() => setCourt(c.name)} title={c.address}>{c.name}</button>
-                <button type="button" className="x" aria-label={`${c.name} 목록에서 삭제`} onClick={() => removeCourt(c.name)}>×</button>
+              <span key={key(c)} className={`chipbtn ${key(c) === f.court.trim() ? 'on' : ''} ${c.shared ? 'shared' : ''}`}>
+                <button type="button" onClick={() => setCourt(key(c))} title={`${c.name} · ${c.address}`}>{key(c)}</button>
               </span>
             ))}
           </div>
@@ -385,6 +462,10 @@ function Form({ db, setDb, editing, done }: {
         </div>
       </label>
       {addrErr && !f.address && <p className="note">{addrErr}</p>}
+      {managing && (
+        <CourtManager courts={visibleCourts} hidden={hiddenCourts} onMove={moveCourt} onRemove={removeCourt}
+          onRestore={unhideCourt} onAdd={addCourt} onClose={() => setManaging(false)} />
+      )}
       {searching && (
         <PostcodeModal onClose={() => setSearching(false)} onPick={({ address, buildingName }) => {
           setF((x) => ({ ...x, address, court: x.court.trim() ? x.court : buildingName }))
@@ -486,6 +567,7 @@ function Detail({ m, db, setDb, patch, back, edit }: {
   m: Match; db: DB; setDb: SetDb; patch: Patch; back: () => void; edit: () => void
 }) {
   const s = summarize(m)
+  const due = unpaidOf(m) // 아직 입금 확인 안 된 게스트
   const [name, setName] = useState('')
   const [copied, setCopied] = useState('')
   const copy = async (t: string, k: string) => {
@@ -519,31 +601,35 @@ function Detail({ m, db, setDb, patch, back, edit }: {
         <Stat label="총 비용" v={won(totalCost(m))} />
         <Stat label="받을 금액" v={won(s.receivable)} />
         <Stat label="실제 입금" v={won(s.paid)} />
-        <Stat label="미수금" v={won(s.unpaid)} warn={s.unpaid > 0} />
+        <Stat label="미수금" v={won(s.unpaid)} warn={s.unpaid > 0} note={s.unpaidGuests.map((p) => p.name).join(', ')} />
       </div>
       {m.hostPlays && <p className="sub">내 몫 {won(s.hostShare)} · 받을 돈에서는 빠져요</p>}
       <p className="sub">{s.full ? '코트 만석!' : `아직 비어 있는 자리 ${s.needed}`}</p>
-      <h3>게스트 {m.participants.length > 0 && <small>{m.participants.length}명 · 미입금 {s.unpaidGuests.length}명</small>}</h3>
+      <h3>게스트 {m.participants.length > 0 && <small>{m.participants.length}명 · 미입금 {s.unpaidGuests.length}명</small>}
+        {due.length > 0 && <button className="dun" onClick={() => copy(groupDunText(m, db.account), 'g')}>{copied === 'g' ? '복사됨' : '입금 안내 복사'}</button>}
+      </h3>
       {m.participants.length === 0 && (
         <p className="empty small">아직 게스트가 없어요.<br />아래에 이름을 추가하면 여기서 입금 확인을 할 수 있어요.</p>
       )}
-      {m.participants.map((p) => {
+      {/* 미납자 먼저 (같은 그룹 안에서는 추가한 순서 유지) */}
+      {[...m.participants].sort((a, b) => Number(b.fee > 0 && !isPaid(b)) - Number(a.fee > 0 && !isPaid(a))).map((p) => {
         const paid = isPaid(p)
         return (
           <div className="person" key={p.id}>
             <div className="row">
               <b>{p.name}</b>
-              {p.fee === 0 ? <span className="chip">참가비 없음</span> : <button className={`paybtn ${paid ? 'on' : ''}`} aria-pressed={paid}
+              {p.fee === 0 ? <span className="chip">참가비 없음</span> : <button className={`coin ${paid ? 'on' : ''}`} aria-pressed={paid}
                 onClick={() => upd(p.id, paid ? { paid: 0, paidAt: undefined } : { paid: p.fee, paidAt: new Date().toISOString() })}>
-                <span className="box" aria-hidden="true" />{paid ? '입금 완료' : '입금 확인'}
+                <i aria-hidden="true" />{paid ? '입금완료' : '미입금'}
               </button>}
             </div>
             <div className="row sub">
               <span>참가비 {won(p.fee)}{p.paid > 0 && !paid && ` · 입금 ${won(p.paid)}`}</span>
-              <select value={p.status} aria-label={`${p.name} 참석 상태`} onChange={(e) => upd(p.id, { status: e.target.value as ParticipantStatus })}>{P_STATUS.map((x) => <option key={x}>{x}</option>)}</select>
+              <div className="sw" role="group" aria-label={`${p.name} 참석 상태`}>{P_STATUS.map((x) => (
+                <button key={x} className={p.status === x ? 'on' : ''} aria-pressed={p.status === x} onClick={() => upd(p.id, { status: x })}>{x}</button>
+              ))}</div>
             </div>
             <div className="acts">
-              {!paid && p.fee > 0 && <button onClick={() => copy(dunText(m, p, db.account), p.id)}>{copied === p.id ? '복사됨' : '입금 안내 복사'}</button>}
               <button className="danger" onClick={() => patch((x) => ({ ...x, participants: x.participants.filter((y) => y.id !== p.id) }))}>제거</button>
             </div>
           </div>
@@ -576,14 +662,12 @@ function Guests({ db, setDb }: { db: DB; setDb: SetDb }) {
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const stat = (g: Guest) => {
-    let played = 0, unpaid = 0, cancel = 0, noshow = 0
+    let played = 0, unpaid = 0
     db.matches.forEach((m) => m.participants.filter((p) => p.guestId === g.id).forEach((p) => {
       if (p.status === '확정') played++
-      if (p.status === '취소') cancel++
-      if (p.status === '노쇼') noshow++
-      if (p.status !== '취소' && m.status !== '취소') unpaid += isPaid(p) ? 0 : Math.max(0, p.fee - p.paid)
+      if (m.status !== '취소') unpaid += isPaid(p) ? 0 : Math.max(0, p.fee - p.paid)
     }))
-    return { played, unpaid, cancel, noshow }
+    return { played, unpaid }
   }
   const upd = (id: string, ch: Partial<Guest>) =>
     setDb((d) => ({ ...d, guests: d.guests.map((g) => (g.id === id ? { ...g, ...ch } : g)) }))
@@ -607,7 +691,7 @@ function Guests({ db, setDb }: { db: DB; setDb: SetDb }) {
           <div className="person" key={g.id}>
             <div className="row"><b>{g.name}</b>
               <button className="star" aria-label="즐겨찾기" onClick={() => upd(g.id, { fav: !g.fav })}>{g.fav ? '★' : '☆'}</button></div>
-            <div className="row sub"><span>참여 {s.played}회 · 취소 {s.cancel} · 노쇼 {s.noshow}</span>
+            <div className="row sub"><span>참여 {s.played}회</span>
               <span className={s.unpaid ? 'bad' : ''}>미입금 {won(s.unpaid)}</span></div>
             <div className="two">
               <select value={g.gender} onChange={(e) => upd(g.id, { gender: e.target.value as Gender })}><option value="">성별</option><option>남</option><option>여</option></select>

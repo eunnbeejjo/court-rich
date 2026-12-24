@@ -4,10 +4,10 @@
    - 제목·숫자·버튼은 Galmuri(픽셀 폰트), 본문·입력은 Pretendard
    ───────────────────────────────────────────── */
 :root{
-  --bg:#fdf8ee;--card:#fffdf8;--ink:#46415c;--mute:#8f8aa6;--faint:#b9b4cc;
-  --edge:#5b5574;--edge2:#d9d3e6;--dot:#efe6d2;
-  --ball:#e3f58a;--ball-d:#c9e05a;--mint:#c9f0d6;--sky:#d6ebff;--pink:#ffdbe4;--peach:#ffe6cc;--lav:#e7e0ff;
-  --red:#e2675b;--red-bg:#ffe0dc;--ok:#3f9b6a;--ok-bg:#d6f3e1;
+  --bg:#FAF8EF;--card:#fffdf8;--ink:#49465F;--mute:#8f8aa6;--faint:#b9b4cc;
+  --edge:#504B63;--edge2:#d9d3e6;--dot:#efe6d2;
+  --ball:#D9EE79;--ball-d:#bcd654;--mint:#C9EFD9;--sky:#D6EAF9;--pink:#FAD7E4;--peach:#FFE6CE;--lav:#E5DDF9;--crown:#F6D680;
+  --red:#B84E46;--red-bg:#ffe0dc;--ok:#3f9b6a;--ok-bg:#d6f3e1;
   --px:0 -2px 0 0 var(--edge),0 2px 0 0 var(--edge),-2px 0 0 0 var(--edge),2px 0 0 0 var(--edge);
   --px2:0 -2px 0 0 var(--edge2),0 2px 0 0 var(--edge2),-2px 0 0 0 var(--edge2),2px 0 0 0 var(--edge2);
   --drop:4px 4px 0 0 rgba(91,85,116,.18);
@@ -25,13 +25,11 @@ button{cursor:pointer;-webkit-appearance:none;appearance:none}
 
 /* ── 레이아웃 ── */
 .app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
-  padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left))}
+.top{display:flex;align-items:center;gap:10px;
+  padding:calc(22px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left))}
 .brand{display:flex;align-items:center;gap:7px;min-width:0}
-.brand b{font-family:var(--pixel);font-size:22px;font-weight:700;letter-spacing:-.5px;color:var(--ink)}
+.brand .logo{height:30px;width:auto;object-fit:contain;flex:none}
 .brand span{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .sync{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mute);white-space:nowrap}
-.top .sync em{font-style:normal}
 .top .link{font-size:11px;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
 main{padding:8px calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left))}
 h3{font-family:var(--pixel);font-weight:400;font-size:13px;margin:20px 2px 10px;display:flex;align-items:center;gap:6px}
@@ -40,7 +38,7 @@ h3::before{content:'';width:6px;height:6px;background:var(--ball-d);box-shadow:0
 /* 하단 탭 */
 .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;
   background:var(--card);padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 0 0 var(--edge2)}
-.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--faint);
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--mute);
   padding:6px 0 5px;font-family:var(--pixel);font-size:11px;white-space:nowrap}
 .tabs .on{color:var(--ink);background:var(--ball);box-shadow:var(--px)}
 
@@ -48,13 +46,12 @@ h3::before{content:'';width:6px;height:6px;background:var(--ball-d);box-shadow:0
 .hero,.stat,.card,.person{background:var(--card);box-shadow:var(--px),var(--drop);border:0}
 
 /* 홈 */
-.hero{position:relative;background:var(--ball);padding:16px 16px 14px;margin:6px 2px 16px;overflow:visible}
-.hero h1{font-family:var(--pixel);font-weight:700;font-size:17px;line-height:1.45;margin:0 70px 4px 0}
-.hero p{margin:0 70px 0 0;font-size:12px;color:#6d7a3a}
-.hero-art{position:absolute;right:14px;top:12px;display:flex;align-items:flex-end;gap:2px}
-.hero-art .b2{margin-bottom:-2px}
+.hero{position:relative;background:var(--lav);padding:16px 16px 14px;margin:6px 2px 16px;overflow:visible}
+.hero h1{font-family:var(--pixel);font-weight:700;font-size:17px;line-height:1.45;margin:0 96px 4px 0}
+.hero p{margin:0 96px 0 0;font-size:12px;color:#6f6890}
+.hero .mascot{position:absolute;right:10px;bottom:10px;width:96px;height:auto;object-fit:contain}
 @media (prefers-reduced-motion:no-preference){
-  .hero-art .px:first-child{animation:bounce 1.4s steps(4) infinite}
+  .hero .mascot{animation:bounce 1.6s steps(4) infinite}
   @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 }
 .cta{font-family:var(--pixel);font-size:13px;background:var(--ink);color:#fff;border:0;padding:9px 16px;box-shadow:var(--px),3px 3px 0 0 rgba(91,85,116,.25)}
@@ -66,7 +63,9 @@ h3::before{content:'';width:6px;height:6px;background:var(--ball-d);box-shadow:0
 .stats .stat:nth-child(3){background:var(--peach)}.stats .stat:nth-child(4){background:var(--pink)}
 .detail .stats .stat{background:var(--card)}
 .stat em{display:block;font-style:normal;font-family:var(--pixel);font-size:17px;line-height:1.3;overflow-wrap:anywhere}
-.stat span{font-size:11px;color:var(--mute)}
+.stat span{display:block;font-size:11px;color:var(--mute);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .who{flex:1;min-width:0;text-align:right;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.stat span.split{display:flex;gap:8px}
 .stat.warn em{color:var(--red)}
 .note{margin:4px 4px 12px;font-size:12px;color:var(--red)}.note.ok{color:var(--ok)}
 .more{display:block;width:calc(100% - 4px);margin:4px 2px 12px;background:none;border:2px dashed var(--edge2);color:var(--mute);
@@ -142,8 +141,7 @@ label.check{flex-direction:row;align-items:center;gap:8px;font-size:12px}
 .courts{display:flex;flex-direction:column;gap:6px;margin-top:-4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chipbtn{display:inline-flex;align-items:center;background:var(--card);box-shadow:var(--px2);margin:2px}
-.chipbtn button{background:none;border:0;padding:4px 2px 4px 9px;font-family:var(--pixel);font-size:11px;color:var(--ink)}
-.chipbtn .x{padding:4px 8px 4px 5px;color:var(--faint)}
+.chipbtn button{background:none;border:0;padding:4px 10px;font-family:var(--pixel);font-size:11px;color:var(--ink)}
 .chipbtn.on{background:var(--ball);box-shadow:var(--px)}
 
 /* 경기 종류(한 글자) · 모집 인원 */
@@ -172,7 +170,6 @@ label.check{flex-direction:row;align-items:center;gap:8px;font-size:12px}
 /* 경기 상세 · 게스트 */
 .detail p{margin:4px 2px}
 .detail .stats{margin:12px 2px}
-.person .row select{width:auto;flex:none;min-height:26px;padding:2px 24px 2px 8px;font-size:13px;background-position:right 8px center;margin:2px}
 
 /* 주소 검색 시트 */
 .modal{position:fixed;inset:0;background:rgba(70,65,92,.4);display:flex;align-items:flex-end;justify-content:center;z-index:10}
@@ -182,7 +179,6 @@ label.check{flex-direction:row;align-items:center;gap:8px;font-size:12px}
 .sheet .pc{flex:1;min-height:0}
 /* 한국어는 단어 단위로 줄바꿈 */
 body{word-break:keep-all;overflow-wrap:anywhere}
-.hero h1{margin-right:58px}
 /* 인원 칸: 한 사람당 한 칸 */
 .slots{display:flex;flex-wrap:wrap;gap:5px;margin:10px 2px 8px}
 .slots i{width:18px;height:12px;background:#fff;box-shadow:0 0 0 2px var(--edge2)}
@@ -192,14 +188,61 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 /* 게스트 입금 체크 버튼 */
 h3 small{font-family:Pretendard Variable,Pretendard,system-ui,sans-serif;font-size:11px;color:var(--mute);margin-left:2px}
 .empty.small{padding:14px 0 6px;font-family:inherit;font-size:12px;line-height:1.6}
-.paybtn{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#fff;color:var(--red);padding:5px 10px 5px 8px;
-  font-family:var(--pixel);font-size:12px;box-shadow:0 -2px 0 0 var(--red),0 2px 0 0 var(--red),-2px 0 0 0 var(--red),2px 0 0 0 var(--red)}
-.paybtn .box{width:12px;height:12px;background:#fff;box-shadow:0 0 0 2px currentColor}
-.paybtn.on{background:var(--ok-bg);color:var(--ok);box-shadow:0 -2px 0 0 var(--ok),0 2px 0 0 var(--ok),-2px 0 0 0 var(--ok),2px 0 0 0 var(--ok)}
-.paybtn.on .box{background:var(--ok)}
-.paybtn:active{transform:translateY(1px)}
 .money label>span small,.rent small{margin-left:4px}
 .chips-end{margin-left:auto;display:flex;align-items:center}
 .check.free{font-family:var(--pixel);font-size:12px;gap:6px}
 /* 자동 스크롤 시 하단 탭에 가리지 않게 */
 html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h3 .dun{margin-left:auto;border:0;background:var(--peach);color:var(--ink);padding:4px 9px;font-family:var(--pixel);font-size:11px;box-shadow:var(--px)}
+h3 .dun:active{transform:translateY(1px)}
+
+/* 게스트 카드: 대기|확정 스위치 */
+.sw button:active,.coin:active{transform:translateY(1px)}
+.sw{flex:none;height:22px;font-family:var(--pixel);font-size:11px;line-height:1;margin:2px}
+.sw{display:inline-flex;background:#fff;box-shadow:var(--px2)}
+.sw button{border:0;background:none;padding:0 8px;font:inherit;color:var(--faint)}
+.sw button.on{background:var(--lav);color:var(--ink)}
+
+/* 입금 표시: 미입금 = 울상(분홍 하이라이트), 입금완료 = 웃는 동전 */
+.coin{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--red-bg);padding:2px 9px 2px 5px;font-family:var(--pixel);font-size:13px;color:var(--red)}
+.coin i{width:22px;height:22px;display:block;background:no-repeat center/22px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Crect x='3' y='0' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='6' y='0' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='7' y='0' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='1' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='1' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='9' y='1' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='2' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='9' y='2' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='9' y='3' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='10' y='3' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%236fbaf5'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%236fbaf5'/%3E%3Crect x='9' y='4' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='10' y='4' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%236fbaf5'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%236fbaf5'/%3E%3Crect x='9' y='5' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='10' y='5' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='10' y='6' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='9' y='7' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='10' y='7' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='1' y='9' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='6' y='9' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='7' y='9' width='1' height='1' fill='%23fff0b8'/%3E%3Crect x='8' y='9' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='9' y='9' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%238a7f9e'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%238a7f9e'/%3E%3C/svg%3E")}
+.coin.on{color:var(--ok);background:none}
+.coin.on i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Crect x='3' y='0' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='6' y='0' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='7' y='0' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='1' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='1' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='9' y='1' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23fff3c0'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='2' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='2' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='3' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='10' y='3' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='9' y='4' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='10' y='4' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23ffab9e'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='5' width='1' height='1' fill='%23ffab9e'/%3E%3Crect x='10' y='5' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='10' y='6' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='7' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='10' y='7' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='1' y='9' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='6' y='9' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='7' y='9' width='1' height='1' fill='%23ffd75e'/%3E%3Crect x='8' y='9' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='9' y='9' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%23a0761a'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%23a0761a'/%3E%3C/svg%3E")}
+
+/* 눌러서 이동하는 통계 카드 (홈 → 정산) */
+button.stat{border:0;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer}
+button.stat:active{transform:translate(2px,2px);box-shadow:var(--px)}
+.stat.go span::after{content:' ›';color:var(--faint)}
+
+/* 맨 위로 버튼: 하단 탭 바로 위 오른쪽 */
+.totop{position:fixed;z-index:5;right:max(14px,calc(50% - 280px + 14px));bottom:calc(80px + env(safe-area-inset-bottom));
+  width:32px;height:32px;display:grid;place-items:center;border:0;padding:0 0 2px;background:rgba(255,253,248,.9);color:var(--mute);box-shadow:var(--px2)}
+.totop:active{transform:translateY(1px)}
+
+/* 코트장 관리 */
+.courts-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.link.manage{flex:none;font-size:11px;text-decoration:underline;text-underline-offset:2px}
+.sheet.manage{height:auto;max-height:85vh;max-height:85dvh;overflow-y:auto}
+.court-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.court-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;box-shadow:var(--px2);margin:0 2px}
+.court-list .name{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.court-list .name b{font-size:13px}
+.court-list .name small{flex-basis:100%;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.court-list .ops{flex:none;display:flex;align-items:center;gap:4px}
+.court-list .ops button:not(.link){width:26px;height:26px;border:0;padding:0;background:var(--lav);color:var(--ink);font-size:10px;box-shadow:var(--px2)}
+.court-list .ops button:disabled{opacity:.35}
+.court-list .ops .link{margin-left:4px;font-size:11px;text-decoration:underline;text-underline-offset:2px}
+.hidden-courts .chips button{border:0;background:none;color:var(--mute);padding:3px 8px;font-family:var(--pixel);font-size:11px;outline:2px dashed var(--edge2);outline-offset:-2px}
+.court-add{display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:2px dashed var(--edge2)}
+.court-add .cta{align-self:flex-end}
+/* 헤더 내 계정 */
+.account{margin-left:auto;position:relative;flex:none}
+.account .me{display:flex;align-items:center;gap:5px;border:0;background:#fff;color:var(--ink);padding:4px 9px;font-family:var(--pixel);font-size:11px;box-shadow:var(--px2)}
+.account .me em{font-style:normal;color:var(--mute);margin-left:2px}
+.account .me.err em{color:var(--red)}
+.account .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:220px;background:var(--card);padding:12px;box-shadow:var(--px),var(--drop);
+  display:flex;flex-direction:column;gap:8px;font-size:12px}
+.account .menu p{margin:0;color:var(--mute);line-height:1.5}
+.account .menu p small{display:block;font-size:10px}
+.account .menu p b{font-family:var(--pixel);font-weight:400;font-size:13px;color:var(--ink)}
+.account .menu .link{align-self:flex-start;font-size:12px;text-decoration:underline;text-underline-offset:2px}

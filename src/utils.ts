@@ -53,7 +53,7 @@ export const isPaid = (p: Participant) => !!p.paidAt || (p.fee > 0 && p.paid >= 
 
 // 호스트 본인 부담금은 게스트 미수금과 분리해서 계산한다.
 export function summarize(m: Match): Summary {
-  const going = m.participants.filter((p) => p.status !== '취소')
+  const going = m.participants
   const receivable = going.reduce((s, p) => s + p.fee, 0)
   const paid = going.reduce((s, p) => s + (isPaid(p) ? p.fee : Math.min(p.paid, p.fee)), 0)
   const unpaidGuests = going.filter((p) => p.fee > 0 && !isPaid(p)) // 참가비 없는 게스트는 받을 돈이 없음
@@ -92,7 +92,7 @@ const courtLabel = (m: Match) => `${m.court}${m.courtNo ? ` ${m.courtNo}번 코�
 // 주소가 있으면 캘린더 앱이 지도로 연결할 수 있게 주소를 장소로 쓴다.
 const calPlace = (m: Match) => (m.address ? `${m.court}, ${m.address}` : courtLabel(m))
 const calNote = (m: Match) => {
-  const going = m.participants.filter((p) => p.status !== '취소').map((p) => p.name)
+  const going = m.participants.map((p) => p.name)
   return [courtLabel(m), `참가비 ${m.fee > 0 ? won(m.fee) : '무료'} · 모집 ${m.capacity}명`, going.length && `게스트: ${going.join(', ')}`, m.memo]
     .filter(Boolean).join('\n')
 }
@@ -128,5 +128,10 @@ export function googleCalUrl(m: Match) {
 
 export const recruitText = (m: Match, s: Summary) =>
   `🎾 테니스 게스트 모집\n\n📅 ${fmtDate(m.date)} ${m.start}~${m.end}\n📍 ${courtLabel(m)}${m.address ? `\n    ${m.address}` : ''}\n👥 ${m.type} · ${s.needed}명 모집\n💰 참가비 ${m.fee > 0 ? won(m.fee) : '무료'}\n\n참여하실 분은 댓글/연락 주세요!`
-export const dunText = (m: Match, p: Participant, account: string) =>
-  `안녕하세요! ${fmtDate(m.date)} ${m.start} ${m.court} 경기 참가비 ${won(p.fee - p.paid)} 입금 부탁드려요 🙏\n계좌: ${account || '(계좌번호 입력)'}`
+// 아직 입금 확인 안 된 게스트 (참가비 없는 게스트는 제외)
+export const unpaidOf = (m: Match) => m.participants.filter((p) => p.fee > 0 && !isPaid(p))
+// "20:00" → "20시", "20:30" → "20시 30분"
+const hourText = (t: string) => { const [h, mm] = t.split(":").map(Number); return `${h}시${mm ? ` ${mm}분` : ""}` }
+// 단톡방용 한 번에 보내는 입금 안내 (게스트마다 금액을 따로 정하지 않으니 경기 참가비 하나로 안내)
+export const groupDunText = (m: Match, account: string) =>
+  `🎾 ${fmtDate(m.date)} ${hourText(m.start)} ${m.court} 참가비 입금 부탁드립니댜 🙏\n1인 ${won(m.fee)}\n계좌: ${account || '(계좌번호 입력)'}`

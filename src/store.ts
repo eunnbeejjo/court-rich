@@ -17,7 +17,14 @@ const normalize = (raw: unknown): DB => {
   const d = { ...empty, ...(raw && typeof raw === 'object' ? raw : {}) } as DB
   const courts = (d.courts as unknown[]).map((c) =>
     typeof c === 'string' ? { name: c, address: '' } : (c as Court))
-  return { ...d, courts }
+  // 예전 참석 상태 정리: 취소한 게스트는 빼고, 노쇼는 확정으로 (참가비는 그대로 받을 돈)
+  const matches = (d.matches || []).map((m) => ({
+    ...m,
+    participants: m.participants
+      .filter((p) => (p.status as string) !== '취소')
+      .map((p) => ((p.status as string) === '노쇼' ? { ...p, status: '확정' as const } : p)),
+  }))
+  return { ...d, courts, matches }
 }
 
 const readLocal = (): DB => {
@@ -31,6 +38,8 @@ const client = () => {
 
 export type AuthStatus = 'loading' | 'signedOut' | 'ready' | 'error'
 export interface Auth {
+  sharedCourts: Court[]
+  addSharedCourt: (c: Court) => void
   cloud: boolean
   status: AuthStatus
   error: string
@@ -53,6 +62,7 @@ export function useStore(): [DB, SetDb, Auth] {
   const [saving, setSaving] = useState(false)
   const loaded = useRef(false)
   const lastSaved = useRef('')
+  const [sharedCourts, setSharedCourts] = useState<Court[]>([])
   const userId = session?.user?.id
 
   // 로컬 모드 저장
@@ -96,6 +106,17 @@ export function useStore(): [DB, SetDb, Auth] {
     return () => { alive = false }
   }, [userId])
 
+  // 공용 코트장 목록 (테이블이 아직 없으면 조용히 건너뛴다)
+  useEffect(() => {
+    const sb = supabase
+    if (!sb || !userId) { setSharedCourts([]); return }
+    let alive = true
+    sb.from('courts').select('name, tag, address').order('created_at').then(({ data, error }) => {
+      if (alive && !error && data) setSharedCourts(data.map((c) => ({ ...c, shared: true })))
+    })
+    return () => { alive = false }
+  }, [userId])
+
   // 변경 사항 저장 (0.6초 디바운스)
   useEffect(() => {
     const sb = supabase
@@ -122,7 +143,15 @@ export function useStore(): [DB, SetDb, Auth] {
   }, [saving])
 
   const auth: Auth = {
-    cloud, status, error, saving,
+    cloud, status, error, saving, sharedCourts,
+    addSharedCourt: (c) => {
+      const sb = supabase
+      if (!sb || !userId) return
+      const row = { name: c.name, tag: c.tag || c.name, address: c.address }
+      sb.from('courts').insert(row).then(({ error }) => {
+        if (!error) setSharedCourts((list) => [...list, { ...row, shared: true }])
+      })
+    },
     name: toName(session?.user?.email || ''),
     signIn: (id, password) => client().auth.signInWithPassword({ email: toEmail(id), password }),
     signUp: (id, password) => client().auth.signUp({ email: toEmail(id), password }),

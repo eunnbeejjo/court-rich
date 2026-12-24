@@ -3,18 +3,20 @@ const BALL = '#dff26b'
 const ICONS: Record<string, { rows: string[]; palette?: Record<string, string> }> = {
   ball: {
     rows: [
-      '...####...',
-      '.##yyyy##.',
-      '.#wyyyyy#.',
-      '#yywyyyyy#',
-      '#yyywyyyy#',
-      '#yyywyyyy#',
-      '#yywyyyyy#',
-      '.#wyyyyy#.',
-      '.##yyyy##.',
-      '...####...',
+      '....####....',
+      '..##yyyy##..',
+      '.#wyyyyyyw#.',
+      '.#ywyyyywy#.',
+      '#yyywyywyyy#',
+      '#yyywyywyyy#',
+      '#yyywyywyyd#',
+      '#yyywyywydd#',
+      '.#ywyyyywd#.',
+      '.#wyyyyyyw#.',
+      '..##ddyd##..',
+      '....####....',
     ],
-    palette: { '#': '#4a4560', y: BALL, w: '#ffffff' },
+    palette: { '#': '#4a4560', y: BALL, w: '#ffffff', d: '#c2d94e' },
   },
   home: {
     rows: [
@@ -79,6 +81,15 @@ const ICONS: Record<string, { rows: string[]; palette?: Record<string, string> }
       '#...#...#',
       '.#.....#.',
       '..#####..',
+    ],
+  },
+  up: {
+    rows: [
+      '....#....',
+      '...#.#...',
+      '..#...#..',
+      '.#.....#.',
+      '#.......#',
     ],
   },
   heart: {
